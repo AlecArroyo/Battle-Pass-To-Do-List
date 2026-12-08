@@ -1,7 +1,9 @@
 // src/services/storage.js
 const CONFIG = {
   storageMode: 'api', // 'api' o 'local'
-  apiBaseUrl: 'https://pasesdevida-api-bag0daa3cscjhthb.mexicocentral-01.azurewebsites.net/api',
+  // Same-origin '/api' usa el Cloudflare Worker (y el proxy de Vite en local).
+  // Para volver a Azure (.NET): 'https://pasesdevida-api-bag0daa3cscjhthb.mexicocentral-01.azurewebsites.net/api'
+  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || '/api',
 };
 
 class LocalStorageAdapter {

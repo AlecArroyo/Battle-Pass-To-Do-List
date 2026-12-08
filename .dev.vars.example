@@ -1,0 +1,4 @@
+# Copia este archivo a `.dev.vars` en la raíz para pruebas locales con `npm run worker:dev`
+# En producción, configura el secreto con: npx wrangler secret put MONGODB_URI
+MONGODB_URI=mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
+mongodb+srv://alec_db_user:<db_password>@aleccluster.0ztmaiw.mongodb.net/

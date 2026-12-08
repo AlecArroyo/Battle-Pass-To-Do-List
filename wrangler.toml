@@ -1,0 +1,16 @@
+name = "battle-pass-to-do-list"
+main = "worker/src/index.ts"
+compatibility_date = "2025-03-20"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/up"]
+
+[observability]
+enabled = true
+
+[vars]
+MONGODB_DB_NAME = "PasesDeVidaDb"
+MONGODB_COLLECTION_NAME = "BattlePasses"
