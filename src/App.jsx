@@ -1,14 +1,15 @@
-// src/App.jsx
 import React, { useState, useEffect } from 'react';
 import { storage } from './services/storage';
 
-import { Masthead } from './components/Masthead';
+import { AppIcon } from './components/AppIcon';
 import { PassRail } from './components/PassRail';
 import { HeadlineBlock } from './components/HeadlineBlock';
 import { PrizeBoard } from './components/PrizeBoard';
 import { EditorialBoard } from './components/EditorialBoard';
 import { Classifieds } from './components/Classifieds';
 import { StreaksBoard } from './components/StreaksBoard';
+import { CenterPassSkeleton, RightPanelSkeleton } from './components/Skeletons';
+import { MissionRewardPopup } from './components/MissionRewardPopup';
 import { ToastLayer } from './components/ToastLayer';
 
 import { PassModal } from './components/Modals/PassModal';
@@ -30,6 +31,8 @@ export default function App() {
   const [editingPass, setEditingPass] = useState(null);
   const [missionModalOpen, setMissionModalOpen] = useState(false);
   const [levelUpPass, setLevelUpPass] = useState(null);
+  const [missionReward, setMissionReward] = useState(null);
+  const [starAnim, setStarAnim] = useState(null);
   const [streakModalOpen, setStreakModalOpen] = useState(false);
   const [editingStreak, setEditingStreak] = useState(null);
 
@@ -37,14 +40,15 @@ export default function App() {
     setIsLoading(true);
     Promise.all([
       storage.getBattlePasses(),
-      storage.getStreaks().catch(() => [])
+      storage.getStreaks().catch(() => []),
     ])
       .then(([list, streakList]) => {
         setPasses(list);
         setStreaks(streakList);
         if (list[0]) {
           setActivePassId(list[0].id);
-          setCarouselPage(Math.ceil(list[0].currentLevel / 5) || 1);
+          const maxStart = Math.max(1, (list[0].maxLevel || 20) - 3);
+          setCarouselPage(Math.min(Math.max(1, list[0].currentLevel || 1), maxStart));
         }
       })
       .finally(() => {
@@ -52,19 +56,19 @@ export default function App() {
       });
   }, []);
 
-  const activePass = passes.find(p => p.id === activePassId);
+  const activePass = passes.find((p) => p.id === activePassId);
 
-  const addToast = (title, message, icon = '📌', type = '') => {
+  const addToast = (title, message, icon = 'notifications', type = '') => {
     const id = crypto.randomUUID();
-    setToasts(prev => [...prev, { id, title, message, icon, type }]);
+    setToasts((prev) => [...prev, { id, title, message, icon, type }]);
     setTimeout(() => {
-      setToasts(prev => prev.filter(t => t.id !== id));
+      setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3000);
   };
 
   const updateLocalPass = (updated) => {
-    setPasses(prev => {
-      const idx = prev.findIndex(p => p.id === updated.id);
+    setPasses((prev) => {
+      const idx = prev.findIndex((p) => p.id === updated.id);
       if (idx > -1) {
         const next = [...prev];
         next[idx] = updated;
@@ -74,20 +78,63 @@ export default function App() {
     });
   };
 
+  const triggerMissionCelebration = (missionBefore, updatedPass, prevLvl, prevStars) => {
+    if (!missionBefore) return;
+    const missionAfter = (updatedPass.missions || []).find((m) => m.id === missionBefore.id);
+    if (!missionBefore.completed && missionAfter?.completed) {
+      setStarAnim({
+        passId: updatedPass.id,
+        fromLevel: prevLvl,
+        fromStars: prevStars,
+        toLevel: updatedPass.currentLevel,
+        toStars: updatedPass.currentStars,
+        starsPerLevel: updatedPass.starsPerLevel,
+        phase: 'hold',
+        levelUpAfter: updatedPass.currentLevel > prevLvl ? updatedPass : null,
+      });
+      setMissionReward({
+        id: crypto.randomUUID(),
+        title: missionBefore.title,
+        stars: missionBefore.starsValue || 1,
+        level: updatedPass.currentLevel,
+        currentStars: updatedPass.currentStars,
+        starsPerLevel: updatedPass.starsPerLevel,
+      });
+    }
+  };
+
+  const handleCloseMissionReward = () => {
+    setMissionReward(null);
+    setStarAnim((prev) => (prev ? { ...prev, phase: 'animate' } : null));
+  };
+
+  const handleStarAnimComplete = () => {
+    setStarAnim((prev) => {
+      if (prev?.levelUpAfter) {
+        setLevelUpPass(prev.levelUpAfter);
+      }
+      return null;
+    });
+  };
+
   const handleCompleteMission = async (missionId) => {
     if (!activePass) return;
     const prevLvl = activePass.currentLevel;
+    const prevStars = activePass.currentStars;
+    const missionBefore = (activePass.missions || []).find((m) => m.id === missionId);
     const updated = await storage.completeMission(activePass.id, missionId);
     updateLocalPass(updated);
-    if (updated.currentLevel > prevLvl) setLevelUpPass(updated);
+    triggerMissionCelebration(missionBefore, updated, prevLvl, prevStars);
   };
 
   const handleIncrementMission = async (missionId) => {
     if (!activePass) return;
     const prevLvl = activePass.currentLevel;
+    const prevStars = activePass.currentStars;
+    const missionBefore = (activePass.missions || []).find((m) => m.id === missionId);
     const updated = await storage.incrementMission(activePass.id, missionId, 1);
     updateLocalPass(updated);
-    if (updated.currentLevel > prevLvl) setLevelUpPass(updated);
+    triggerMissionCelebration(missionBefore, updated, prevLvl, prevStars);
   };
 
   const handleDeleteMission = async (missionId) => {
@@ -97,39 +144,51 @@ export default function App() {
   };
 
   const handleClaimReward = async (level) => {
-    const reward = (activePass.rewards || []).find(r => r.level === Number(level));
+    const reward = (activePass.rewards || []).find((r) => r.level === Number(level));
     const updated = await storage.claimReward(activePass.id, level);
     updateLocalPass(updated);
-    if (reward) addToast('Premio reclamado', `Obtuviste: ${reward.name}`, reward.icon, 'bulletin--reward');
+    if (reward) {
+      addToast('Premio reclamado', `Obtuviste: ${reward.name}`, reward.icon || 'redeem', 'bulletin--reward');
+    }
   };
 
   const handleMoveMissionToSlot = async (missionId, targetSlot) => {
     if (!activePass) return;
-    const dragged = activePass.missions.find(m => m.id === missionId);
+    const dragged = activePass.missions.find((m) => m.id === missionId);
     if (!dragged || Number(dragged.orden) === targetSlot) return;
 
     const previousSlot = Number(dragged.orden) || 0;
 
-    // Si la casilla de destino ya estaba ocupada, intercambiamos
     if (targetSlot > 0) {
-      const existing = activePass.missions.find(m => !m.completed && Number(m.orden) === targetSlot && m.id !== missionId);
+      const existing = activePass.missions.find(
+        (m) => !m.completed && Number(m.orden) === targetSlot && m.id !== missionId
+      );
       if (existing) {
-        await storage.updateMission(activePass.id, existing.id, { ...existing, orden: previousSlot });
+        await storage.updateMission(activePass.id, existing.id, {
+          ...existing,
+          orden: previousSlot,
+        });
       }
     }
 
-    const updated = await storage.updateMission(activePass.id, missionId, { ...dragged, orden: targetSlot });
+    const updated = await storage.updateMission(activePass.id, missionId, {
+      ...dragged,
+      orden: targetSlot,
+    });
     updateLocalPass(updated);
 
     addToast(
-      'Orden de Edición',
-      targetSlot > 0 ? `«${dragged.title}» colocada en Casilla #${targetSlot}` : `«${dragged.title}» desasignada`
+      'Prioridad actualizada',
+      targetSlot > 0
+        ? `«${dragged.title}» colocada en Casilla #${targetSlot}`
+        : `«${dragged.title}» movida a espera`,
+      'swap_horiz'
     );
   };
 
   const updateLocalStreak = (saved) => {
-    setStreaks(prev => {
-      const idx = prev.findIndex(s => s.id === saved.id);
+    setStreaks((prev) => {
+      const idx = prev.findIndex((s) => s.id === saved.id);
       if (idx > -1) {
         const next = [...prev];
         next[idx] = saved;
@@ -142,59 +201,52 @@ export default function App() {
   const handleCheckInStreak = async (streakId) => {
     const updated = await storage.checkInStreak(streakId);
     updateLocalStreak(updated);
-    addToast('¡Racha al día!', `${updated.title}: ${updated.currentStreak} ${updated.currentStreak === 1 ? 'día' : 'días'}`, updated.icon || '🔥');
+    addToast(
+      'Racha al día',
+      `${updated.title}: ${updated.currentStreak} ${updated.currentStreak === 1 ? 'día' : 'días'}`,
+      updated.icon || 'local_fire_department'
+    );
   };
 
   const handleResetStreak = async (streak) => {
-    if (!confirm(`¿Reiniciar la racha «${streak.title}»? Tu récord de ${streak.bestStreak} días se conservará.`)) return;
+    if (
+      !confirm(
+        `¿Reiniciar la racha «${streak.title}»? Tu récord de ${streak.bestStreak} días se conservará.`
+      )
+    ) {
+      return;
+    }
     const updated = await storage.resetStreak(streak.id);
     updateLocalStreak(updated);
-    addToast('Racha reiniciada', `«${updated.title}» volvió a 0. ¡A por un nuevo récord!`, '↺');
+    addToast('Racha reiniciada', `«${updated.title}» volvió a 0.`, 'restart_alt');
   };
 
   const handleDeleteStreak = async (streakId) => {
     if (!confirm('¿Eliminar este streak?')) return;
     await storage.deleteStreak(streakId);
-    setStreaks(prev => prev.filter(s => s.id !== streakId));
+    setStreaks((prev) => prev.filter((s) => s.id !== streakId));
   };
 
   return (
     <>
-      <div className="paper-texture"></div>
+      <div className="space-backdrop" aria-hidden="true" />
 
-      <Masthead
-        activeView={activeView}
-        onChangeView={setActiveView}
-        streaksCount={streaks.length}
-      />
-
-      {activeView === 'streaks' ? (
-        <main className="streaks-page">
-          <StreaksBoard
-            streaks={streaks}
-            isLoading={isLoading}
-            onNewStreak={() => {
-              setEditingStreak(null);
-              setStreakModalOpen(true);
-            }}
-            onEditStreak={(streak) => {
-              setEditingStreak(streak);
-              setStreakModalOpen(true);
-            }}
-            onDeleteStreak={handleDeleteStreak}
-            onCheckInStreak={handleCheckInStreak}
-            onResetStreak={handleResetStreak}
-          />
-        </main>
-      ) : (
-        <div className="broadsheet-grid">
+      <div className={`app-shell ${activeView === 'streaks' ? 'is-streaks-view' : ''}`}>
         <PassRail
           passes={passes}
           activePassId={activePassId}
+          activeView={activeView}
+          streaks={streaks}
+          isLoading={isLoading}
+          onChangeView={setActiveView}
           onSelectPass={(id) => {
+            setStarAnim(null);
             setActivePassId(id);
-            const p = passes.find(x => x.id === id);
-            if (p) setCarouselPage(Math.ceil(p.currentLevel / 5) || 1);
+            const p = passes.find((x) => x.id === id);
+            if (p) {
+              const maxStart = Math.max(1, (p.maxLevel || 20) - 3);
+              setCarouselPage(Math.min(Math.max(1, p.currentLevel || 1), maxStart));
+            }
           }}
           onNewPass={() => {
             setEditingPass(null);
@@ -202,83 +254,122 @@ export default function App() {
           }}
         />
 
-        <main className="front-page">
-          {isLoading ? (
-            <div className="loading-edition" aria-live="polite">
-              <div className="loading-spinner" aria-hidden="true" />
-              <h2>Cargando pase…</h2>
-              <p>Preparando la edición del día.</p>
-            </div>
-          ) : !activePass ? (
-            <div className="no-edition">
-              <p className="no-edition-mark">✦</p>
-              <h2>Sin sección activa</h2>
-              <p>Elige o publica una nueva sección para empezar.</p>
-              <button className="btn btn--primary" onClick={() => setPassModalOpen(true)}>
-                Publicar sección
-              </button>
-            </div>
-          ) : (
-            <>
-              <HeadlineBlock
-                pass={activePass}
-                onEdit={() => { setEditingPass(activePass); setPassModalOpen(true); }}
-                onDelete={async () => {
-                  if (!confirm('¿Eliminar esta sección?')) return;
-                  await storage.deleteBattlePass(activePass.id);
-                  const remaining = passes.filter(p => p.id !== activePass.id);
-                  setPasses(remaining);
-                  setActivePassId(remaining[0]?.id || null);
+        {activeView === 'streaks' ? (
+          <main className="center-column">
+            <StreaksBoard
+              streaks={streaks}
+              isLoading={isLoading}
+              onNewStreak={() => {
+                setEditingStreak(null);
+                setStreakModalOpen(true);
+              }}
+              onEditStreak={(streak) => {
+                setEditingStreak(streak);
+                setStreakModalOpen(true);
+              }}
+              onDeleteStreak={handleDeleteStreak}
+              onCheckInStreak={handleCheckInStreak}
+              onResetStreak={handleResetStreak}
+            />
+          </main>
+        ) : isLoading ? (
+          <>
+            <CenterPassSkeleton />
+            <RightPanelSkeleton />
+          </>
+        ) : (
+          <>
+            <main className="center-column">
+              {!activePass ? (
+                <div className="state-box">
+                  <AppIcon name="stars" filled size={40} style={{ color: 'var(--blue-soft)' }} />
+                  <h2>Sin pase activo</h2>
+                  <p>Crea o selecciona un pase de batalla para comenzar tu progreso.</p>
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    onClick={() => setPassModalOpen(true)}
+                  >
+                    <AppIcon name="add" size={16} />
+                    <span>Crear primer pase</span>
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <HeadlineBlock
+                    pass={activePass}
+                    starAnim={starAnim}
+                    onStarAnimComplete={handleStarAnimComplete}
+                    onEdit={() => {
+                      setEditingPass(activePass);
+                      setPassModalOpen(true);
+                    }}
+                    onDelete={async () => {
+                      if (!confirm('¿Eliminar este pase de batalla?')) return;
+                      await storage.deleteBattlePass(activePass.id);
+                      const remaining = passes.filter((p) => p.id !== activePass.id);
+                      setPasses(remaining);
+                      setActivePassId(remaining[0]?.id || null);
+                    }}
+                  />
+
+                  <PrizeBoard
+                    pass={activePass}
+                    page={carouselPage}
+                    setPage={setCarouselPage}
+                    onClaimReward={handleClaimReward}
+                  />
+
+                  <EditorialBoard
+                    pass={activePass}
+                    missions={activePass.missions || []}
+                    onNewMission={() => setMissionModalOpen(true)}
+                    onComplete={handleCompleteMission}
+                    onIncrement={handleIncrementMission}
+                    onDelete={handleDeleteMission}
+                    onDropToSlot={handleMoveMissionToSlot}
+                  />
+                </>
+              )}
+            </main>
+
+            <aside className="right-panel">
+              <StreaksBoard
+                streaks={streaks}
+                isLoading={isLoading}
+                compact
+                onNewStreak={() => {
+                  setEditingStreak(null);
+                  setStreakModalOpen(true);
                 }}
+                onEditStreak={(streak) => {
+                  setEditingStreak(streak);
+                  setStreakModalOpen(true);
+                }}
+                onDeleteStreak={handleDeleteStreak}
+                onCheckInStreak={handleCheckInStreak}
+                onResetStreak={handleResetStreak}
+                onOpenFullView={() => setActiveView('streaks')}
               />
 
-              <PrizeBoard
-                pass={activePass}
-                page={carouselPage}
-                setPage={setCarouselPage}
-                onClaimReward={handleClaimReward}
-              />
-
-              <EditorialBoard
-                pass={activePass}
-                missions={activePass.missions || []}
-                onComplete={handleCompleteMission}
-                onIncrement={handleIncrementMission}
-                onDelete={handleDeleteMission}
-                onDropToSlot={handleMoveMissionToSlot}
-              />
-
-              <Classifieds
-                pass={activePass}
-                missions={activePass.missions || []}
-                onNewMission={() => setMissionModalOpen(true)}
-                onComplete={handleCompleteMission}
-                onIncrement={handleIncrementMission}
-                onDelete={handleDeleteMission}
-                onDropToUnassigned={(id) => handleMoveMissionToSlot(id, 0)}
-              />
-            </>
-          )}
-        </main>
+              {activePass && (
+                <>
+                  <div className="sidebar-divider" />
+                  <Classifieds
+                    missions={activePass.missions || []}
+                    onComplete={handleCompleteMission}
+                    onIncrement={handleIncrementMission}
+                    onDelete={handleDeleteMission}
+                    onDropToUnassigned={(id) => handleMoveMissionToSlot(id, 0)}
+                  />
+                </>
+              )}
+            </aside>
+          </>
+        )}
       </div>
-      )}
 
       {/* Modales */}
-      {streakModalOpen && (
-        <StreakModal
-          streak={editingStreak}
-          onClose={() => setStreakModalOpen(false)}
-          onSave={(saved) => {
-            updateLocalStreak(saved);
-            setStreakModalOpen(false);
-            addToast(
-              editingStreak ? 'Streak actualizado' : 'Nuevo streak publicado',
-              saved.title,
-              saved.icon || '🔥'
-            );
-          }}
-        />
-      )}
       {passModalOpen && (
         <PassModal
           pass={editingPass}
@@ -302,10 +393,34 @@ export default function App() {
         />
       )}
 
+      {streakModalOpen && (
+        <StreakModal
+          streak={editingStreak}
+          onClose={() => setStreakModalOpen(false)}
+          onSave={(saved) => {
+            updateLocalStreak(saved);
+            setStreakModalOpen(false);
+            addToast(
+              editingStreak ? 'Streak actualizado' : 'Nuevo streak creado',
+              saved.title,
+              saved.icon || 'local_fire_department'
+            );
+          }}
+        />
+      )}
+
       {levelUpPass && (
         <LevelUpModal
           pass={levelUpPass}
           onClose={() => setLevelUpPass(null)}
+        />
+      )}
+
+      {missionReward && (
+        <MissionRewardPopup
+          key={missionReward.id}
+          reward={missionReward}
+          onClose={handleCloseMissionReward}
         />
       )}
 

@@ -1,25 +1,54 @@
 import React, { useState } from 'react';
-import { MissionCard } from './MissionCard';
+import { AppIcon } from './AppIcon';
 
-export function Classifieds({ pass, missions, onNewMission, onComplete, onIncrement, onDelete, onDropToUnassigned }) {
+export function Classifieds({
+  missions,
+  onComplete,
+  onIncrement,
+  onDelete,
+  onDropToUnassigned,
+}) {
+  const [tab, setTab] = useState('pending');
   const [isDragOver, setIsDragOver] = useState(false);
 
   const pendingUnassigned = missions
-    .filter(m => !m.completed && (!m.orden || Number(m.orden) <= 0 || Number(m.orden) > 6))
+    .filter((m) => !m.completed && (!m.orden || Number(m.orden) <= 0 || Number(m.orden) > 6))
     .sort((a, b) => (Number(a.orden) || 0) - (Number(b.orden) || 0));
 
-  const completedMissions = missions.filter(m => m.completed);
+  const completedMissions = missions.filter((m) => m.completed);
+  const visibleList = tab === 'done' ? completedMissions : pendingUnassigned;
 
   return (
-    <section className="classifieds">
-      <div className="classifieds-head">
-        <h2>Misiones en espera <span className="classifieds-count">{pendingUnassigned.length}</span></h2>
-        <button type="button" className="btn btn--primary" onClick={onNewMission}>Publicar misión</button>
+    <section className="backlog-section">
+      <div className="right-section-head" style={{ marginBottom: 12 }}>
+        <h3 className="right-section-title">
+          <AppIcon name="checklist" size={18} style={{ color: 'var(--blue-soft)' }} />
+          <span>Misiones en Espera</span>
+        </h3>
+        <div className="backlog-filters">
+          <button
+            type="button"
+            className={`filter-pill ${tab === 'pending' ? 'is-active' : ''}`}
+            onClick={() => setTab('pending')}
+          >
+            Pendientes ({pendingUnassigned.length})
+          </button>
+          <button
+            type="button"
+            className={`filter-pill ${tab === 'done' ? 'is-active' : ''}`}
+            onClick={() => setTab('done')}
+          >
+            Hechas ({completedMissions.length})
+          </button>
+        </div>
       </div>
 
       <div
-        className={`classifieds-grid unassigned-dropzone ${isDragOver ? 'is-dragover' : ''}`}
-        onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+        className={`backlog-dropzone ${isDragOver ? 'is-dragover' : ''}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragOver(true);
+        }}
         onDragLeave={(e) => {
           if (!e.currentTarget.contains(e.relatedTarget)) setIsDragOver(false);
         }}
@@ -30,44 +59,82 @@ export function Classifieds({ pass, missions, onNewMission, onComplete, onIncrem
           if (id) onDropToUnassigned(id);
         }}
       >
-        {pendingUnassigned.length ? (
-          pendingUnassigned.map(m => (
-            <MissionCard
-              key={m.id}
-              mission={m}
-              passColor={pass.color}
-              onComplete={onComplete}
-              onIncrement={onIncrement}
-              onDelete={onDelete}
-              onDragStart={(e, id) => e.dataTransfer.setData('text/plain', id)}
-            />
-          ))
-        ) : (
-          <p className="classifieds-empty">
-            No hay misiones en espera. Arrastra una aquí para desasignarla o publica una nueva.
+        {visibleList.length === 0 ? (
+          <p className="backlog-empty">
+            {tab === 'done'
+              ? 'Todavía no has completado misiones en este pase.'
+              : 'No hay misiones en espera. Arrastra una aquí para desasignarla o crea una nueva.'}
           </p>
+        ) : (
+          visibleList.map((m) => {
+            const isCounter = m.metricType === 'counter';
+            const isDraggable = !m.completed;
+            const rowAccent = m.color && m.color !== '#f6efdd' ? m.color : null;
+            return (
+              <article
+                key={m.id}
+                className={`backlog-row ${m.completed ? 'is-complete' : ''} ${rowAccent && !m.completed ? 'has-accent' : ''}`}
+                style={rowAccent && !m.completed ? { '--card-accent': rowAccent } : undefined}
+                draggable={isDraggable}
+                onDragStart={
+                  isDraggable
+                    ? (e) => e.dataTransfer.setData('text/plain', m.id)
+                    : undefined
+                }
+              >
+                {isDraggable ? (
+                  <span className="mission-grip" title="Arrastra a una casilla de prioridad">
+                    <AppIcon name="drag_indicator" size={16} />
+                  </span>
+                ) : (
+                  <AppIcon
+                    name="check_circle"
+                    filled
+                    size={16}
+                    style={{ color: 'var(--green)' }}
+                  />
+                )}
+
+                <div className="backlog-info">
+                  <p className="backlog-title">{m.title}</p>
+                  <p className="backlog-sub">
+                    {isCounter
+                      ? `${m.currentValue} / ${m.targetValue} ${m.unit || ''}`
+                      : m.description || (m.completed ? 'Completada' : 'Sin asignar')}
+                  </p>
+                </div>
+
+                <span className={`pill ${m.completed ? 'pill--green' : 'pill--orange'}`}>
+                  <span>+{m.starsValue}</span>
+                  <AppIcon name="star" filled size={11} />
+                </span>
+
+                {!m.completed && (
+                  <button
+                    type="button"
+                    className="btn btn--circle btn--circle-sm"
+                    title={isCounter ? 'Sumar +1' : 'Completar misión'}
+                    onClick={() =>
+                      isCounter ? onIncrement(m.id) : onComplete(m.id)
+                    }
+                  >
+                    <AppIcon name={isCounter ? 'add' : 'check'} size={16} />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  className="mission-delete-btn"
+                  title="Eliminar misión"
+                  onClick={() => onDelete(m.id)}
+                >
+                  <AppIcon name="close" size={15} />
+                </button>
+              </article>
+            );
+          })
         )}
       </div>
-
-      {completedMissions.length > 0 && (
-        <>
-          <div className="classifieds-head" style={{ marginTop: 24 }}>
-            <h2>Cumplidas <span className="classifieds-count" style={{ background: 'var(--paper-card)' }}>{completedMissions.length}</span></h2>
-          </div>
-          <div className="classifieds-grid is-done">
-            {completedMissions.map(m => (
-              <MissionCard
-                key={m.id}
-                mission={m}
-                passColor={pass.color}
-                onComplete={onComplete}
-                onIncrement={onIncrement}
-                onDelete={onDelete}
-              />
-            ))}
-          </div>
-        </>
-      )}
     </section>
   );
 }

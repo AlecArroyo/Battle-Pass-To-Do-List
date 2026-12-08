@@ -1,38 +1,155 @@
 import React from 'react';
+import { AppIcon } from './AppIcon';
+import { PassListSkeleton } from './Skeletons';
 
-export function PassRail({ passes, activePassId, onSelectPass, onNewPass }) {
+export function PassRail({
+  passes,
+  activePassId,
+  activeView,
+  streaks,
+  isLoading,
+  onChangeView,
+  onSelectPass,
+  onNewPass,
+}) {
+  const activePass = passes.find((p) => p.id === activePassId);
+  const completedMissionsCount = (activePass?.missions || []).filter((m) => m.completed).length;
+  const totalMissionsCount = (activePass?.missions || []).length;
+  const topStreakDays = streaks.reduce(
+    (max, s) => Math.max(max, Number(s.currentStreak) || 0),
+    0
+  );
+
   return (
-    <aside className="index-column">
-      <div className="index-head">
-        <span className="index-kicker">Secciones</span>
-        <button type="button" className="btn btn--icon" onClick={onNewPass} title="Abrir nueva sección">+</button>
+    <aside className="sidebar-card">
+      <div className="brand-header">
+        <div className="brand-mark">
+          <AppIcon name="stars" filled size={22} />
+        </div>
+        <div>
+          <h1 className="brand-title">Pases de Vida</h1>
+          <p className="brand-subtitle">Misiones, premios y rachas</p>
+        </div>
       </div>
-      <div className="index-list">
-        {!passes.length ? (
-          <p className="index-empty">Aún no has abierto ninguna sección.<br/>Publica la primera con «+».</p>
-        ) : (
-          passes.map((p) => {
-            const meterWidth = Math.min(100, (p.currentStars / p.starsPerLevel) * 100);
-            return (
-              <button
-                key={p.id}
-                type="button"
-                className={`clip ${p.id === activePassId ? 'is-active' : ''}`}
-                style={{ '--accent': p.color }}
-                onClick={() => onSelectPass(p.id)}
-              >
-                <span className="clip-seal">{p.icon}</span>
-                <span className="clip-info">
-                  <span className="clip-name">{p.name}</span>
-                  <span className="clip-level">Nivel {p.currentLevel}</span>
-                </span>
-                <span className="clip-meter">
-                  <span className="clip-meter-fill" style={{ width: `${meterWidth}%` }} />
-                </span>
-              </button>
-            );
-          })
-        )}
+
+      <nav className="nav-switcher" aria-label="Navegación principal">
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'passes' ? 'is-active' : ''}`}
+          onClick={() => onChangeView('passes')}
+        >
+          <AppIcon name="military_tech" filled={activeView === 'passes'} size={16} />
+          <span>Pases</span>
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${activeView === 'streaks' ? 'is-active' : ''}`}
+          onClick={() => onChangeView('streaks')}
+        >
+          <AppIcon
+            name="local_fire_department"
+            filled={activeView === 'streaks'}
+            size={16}
+            style={{ color: activeView === 'streaks' ? 'var(--blue-soft)' : 'var(--orange-soft)' }}
+          />
+          <span>Streaks</span>
+          {streaks.length > 0 && (
+            <span className="nav-tab-count">{streaks.length}</span>
+          )}
+        </button>
+      </nav>
+
+      <div className="sidebar-divider" />
+
+      <div className="sidebar-section-head">
+        <span className="sidebar-kicker">Tus pases</span>
+        <button type="button" className="btn btn--ghost" style={{ padding: '4px 10px', fontSize: '0.74rem' }} onClick={onNewPass}>
+          <AppIcon name="add" size={14} />
+          <span>Nuevo</span>
+        </button>
+      </div>
+
+      {isLoading ? (
+        <PassListSkeleton />
+      ) : (
+        <div className="pass-list">
+          {!passes.length ? (
+            <p className="pass-empty">
+              Aún no tienes pases creados. Crea el primero con «Nuevo».
+            </p>
+          ) : (
+            passes.map((p) => {
+              const pct = Math.min(100, ((p.currentStars || 0) / (p.starsPerLevel || 10)) * 100);
+              const isActive = activeView === 'passes' && p.id === activePassId;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`pass-item ${isActive ? 'is-active' : ''}`}
+                  style={{ '--pass-accent': p.color || '#1e90ff' }}
+                  onClick={() => {
+                    onSelectPass(p.id);
+                    if (activeView !== 'passes') onChangeView('passes');
+                  }}
+                >
+                  <div className="pass-item-top">
+                    <span className="pass-item-icon">
+                      <AppIcon name={p.icon} fallback="star" filled={isActive} size={18} />
+                    </span>
+                    <div className="pass-item-info">
+                      <span className="pass-item-name">{p.name}</span>
+                      <span className="pass-item-meta">
+                        <span>Nivel {p.currentLevel}</span>
+                        <span>·</span>
+                        <span>{p.currentStars}/{p.starsPerLevel}</span>
+                        <AppIcon name="star" filled size={12} />
+                      </span>
+                    </div>
+                  </div>
+                  <div className="pass-item-bar">
+                    <div className="pass-item-bar-fill" style={{ width: `${pct}%` }} />
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      <div className="sidebar-summary">
+        <div className="sidebar-summary-head">
+          <span>Resumen actual</span>
+          {isLoading ? (
+            <span className="sk sk-pill" style={{ width: 46, height: 22 }} />
+          ) : (
+            <span className="pill pill--orange">
+              <AppIcon name="star" filled size={12} />
+              <span>{activePass?.totalStarsEarned || 0}</span>
+            </span>
+          )}
+        </div>
+        <div className="sidebar-stats-grid">
+          <div className="sidebar-stat">
+            {isLoading ? (
+              <span className="sk sk-line" style={{ width: 44, height: 18, marginBottom: 4 }} />
+            ) : (
+              <span className="sidebar-stat-val sidebar-stat-val--blue">
+                {completedMissionsCount}/{totalMissionsCount}
+              </span>
+            )}
+            <span className="sidebar-stat-label">Misiones</span>
+          </div>
+          <div className="sidebar-stat">
+            {isLoading ? (
+              <span className="sk sk-line" style={{ width: 44, height: 18, marginBottom: 4 }} />
+            ) : (
+              <span className="sidebar-stat-val sidebar-stat-val--orange">
+                {topStreakDays} d
+              </span>
+            )}
+            <span className="sidebar-stat-label">Mejor racha</span>
+          </div>
+        </div>
       </div>
     </aside>
   );

@@ -1,8 +1,16 @@
-// src/components/EditorialBoard.jsx
 import React, { useState } from 'react';
+import { AppIcon } from './AppIcon';
 import { MissionCard } from './MissionCard';
 
-export function EditorialBoard({ pass, missions, onComplete, onIncrement, onDelete, onDropToSlot }) {
+export function EditorialBoard({
+  pass,
+  missions,
+  onNewMission,
+  onComplete,
+  onIncrement,
+  onDelete,
+  onDropToSlot,
+}) {
   const [dragOverSlot, setDragOverSlot] = useState(null);
 
   const handleDragOver = (e, slotNum) => {
@@ -26,30 +34,35 @@ export function EditorialBoard({ pass, missions, onComplete, onIncrement, onDele
   const slots = [1, 2, 3, 4, 5, 6];
 
   return (
-    <section className="editorial-board">
-      <div className="editorial-board-head">
-        <h2>Tablero de Formación <span className="classifieds-count">6 Casillas</span></h2>
-        <p>Arrastra las misiones a las casillas numeradas para establecer tu orden de ejecución del día a día.</p>
+    <section className="panel-card">
+      <div className="panel-head">
+        <div>
+          <h3 className="panel-title">Misiones Prioritarias</h3>
+          <p className="panel-subtitle">
+            Casillas de enfoque del día · Arrastra para ordenar
+          </p>
+        </div>
+        <button type="button" className="btn btn--primary" onClick={onNewMission}>
+          <AppIcon name="add" size={16} />
+          <span>Nueva Misión</span>
+        </button>
       </div>
 
-      <div className="board-slots-grid">
+      <div className="slots-grid">
         {slots.map((num) => {
-          const missionInSlot = missions.find(m => !m.completed && Number(m.orden) === num);
+          const missionInSlot = missions.find(
+            (m) => !m.completed && Number(m.orden) === num
+          );
 
           return (
             <div
               key={num}
-              className={`board-slot ${dragOverSlot === num ? 'is-dragover' : ''}`}
+              className={`priority-slot ${missionInSlot ? 'has-mission' : ''} ${dragOverSlot === num ? 'is-dragover' : ''}`}
               onDragOver={(e) => handleDragOver(e, num)}
               onDragLeave={(e) => handleDragLeave(e, num)}
               onDrop={(e) => handleDrop(e, num)}
             >
-              <div className="board-slot-watermark">
-                <span className="watermark-number">{num}</span>
-                <span className="watermark-label">Prioridad {num}</span>
-              </div>
-
-              {missionInSlot && (
+              {missionInSlot ? (
                 <MissionCard
                   mission={missionInSlot}
                   passColor={pass.color}
@@ -58,6 +71,12 @@ export function EditorialBoard({ pass, missions, onComplete, onIncrement, onDele
                   onDelete={onDelete}
                   onDragStart={(e, id) => e.dataTransfer.setData('text/plain', id)}
                 />
+              ) : (
+                <div className="slot-empty-placeholder">
+                  <AppIcon name="drag_indicator" size={20} style={{ opacity: 0.45 }} />
+                  <span className="slot-empty-num">Casilla #{num}</span>
+                  <span>Arrastra una misión aquí</span>
+                </div>
               )}
             </div>
           );

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { storage } from '../../services/storage';
+import { IconPicker, STREAK_ICONS, resolveIconName } from '../AppIcon';
 
 function toDateInputValue(iso) {
   const d = iso ? new Date(iso) : new Date();
@@ -13,8 +14,8 @@ function toDateInputValue(iso) {
 export function StreakModal({ streak, onClose, onSave }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [icon, setIcon] = useState('🔥');
-  const [color, setColor] = useState('#7c2430');
+  const [icon, setIcon] = useState('local_fire_department');
+  const [color, setColor] = useState('#ff7d2c');
   const [mode, setMode] = useState('auto');
   const [startDate, setStartDate] = useState(() => toDateInputValue());
   const [isSaving, setIsSaving] = useState(false);
@@ -23,8 +24,8 @@ export function StreakModal({ streak, onClose, onSave }) {
     if (streak) {
       setTitle(streak.title || '');
       setDescription(streak.description || '');
-      setIcon(streak.icon || '🔥');
-      setColor(streak.color || '#7c2430');
+      setIcon(resolveIconName(streak.icon, 'local_fire_department'));
+      setColor(streak.color || '#ff7d2c');
       setMode(streak.mode === 'checkin' ? 'checkin' : 'auto');
       setStartDate(toDateInputValue(streak.startedAt));
     }
@@ -39,7 +40,7 @@ export function StreakModal({ streak, onClose, onSave }) {
       const payload = {
         title: title.trim(),
         description: description.trim(),
-        icon: icon.trim() || '🔥',
+        icon: resolveIconName(icon, 'local_fire_department'),
         color,
         mode,
       };
@@ -59,7 +60,7 @@ export function StreakModal({ streak, onClose, onSave }) {
   };
 
   return (
-    <div className="sheet-overlay">
+    <div className="sheet-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <form className="sheet" onSubmit={handleSubmit}>
         <div className="sheet-head">
           <h2>{streak ? 'Editar streak' : 'Nuevo streak'}</h2>
@@ -87,25 +88,19 @@ export function StreakModal({ streak, onClose, onSave }) {
           />
         </label>
 
-        <div className="row">
-          <label>
-            Símbolo
-            <input
-              type="text"
-              maxLength={4}
-              value={icon}
-              onChange={(e) => setIcon(e.target.value)}
-            />
-          </label>
-          <label>
-            Color de acento
-            <input
-              type="color"
-              value={color}
-              onChange={(e) => setColor(e.target.value)}
-            />
-          </label>
-        </div>
+        <label>
+          Ícono
+          <IconPicker icons={STREAK_ICONS} value={icon} onChange={setIcon} />
+        </label>
+
+        <label>
+          Color de acento
+          <input
+            type="color"
+            value={color}
+            onChange={(e) => setColor(e.target.value)}
+          />
+        </label>
 
         <fieldset className="streak-mode-fieldset">
           <legend>¿Cómo se cuentan los días?</legend>
@@ -120,7 +115,7 @@ export function StreakModal({ streak, onClose, onSave }) {
               />
               <span className="streak-mode-option-title">Automático por fecha</span>
               <span className="streak-mode-option-desc">
-                Suma 1 día automáticamente cada día desde la fecha de inicio. Ideal para rachas «sin hacer X».
+                Suma 1 día automáticamente cada día desde la fecha de inicio.
               </span>
             </label>
 
@@ -134,7 +129,7 @@ export function StreakModal({ streak, onClose, onSave }) {
               />
               <span className="streak-mode-option-title">Check-in diario</span>
               <span className="streak-mode-option-desc">
-                Marcas «Cumplí hoy» cada día. Si pasas un día sin marcar, la racha vuelve a 0.
+                Marcas «Cumplí hoy» cada día. Si faltas un día, vuelve a 0.
               </span>
             </label>
           </div>
@@ -156,7 +151,7 @@ export function StreakModal({ streak, onClose, onSave }) {
           <button type="button" className="btn btn--ghost" onClick={onClose}>
             Cancelar
           </button>
-          <button type="submit" className="btn btn--primary" disabled={isSaving}>
+          <button type="submit" className="btn btn--orange" disabled={isSaving}>
             {isSaving ? 'Guardando…' : streak ? 'Guardar cambios' : 'Crear streak'}
           </button>
         </div>

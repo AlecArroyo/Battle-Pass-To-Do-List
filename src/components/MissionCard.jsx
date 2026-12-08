@@ -1,92 +1,121 @@
-// src/components/MissionCard.jsx
 import React from 'react';
 import { useCountdown } from '../hooks/useCountdown';
+import { AppIcon } from './AppIcon';
 
-export function MissionCard({ mission, passColor, onComplete, onIncrement, onDelete, onDragStart }) {
-    const timerData = useCountdown(mission.startDate, mission.endDate);
-    const isCounter = mission.metricType === 'counter';
-    const isDraggable = !mission.completed;
+export function MissionCard({
+  mission,
+  passColor,
+  onComplete,
+  onIncrement,
+  onDelete,
+  onDragStart,
+}) {
+  const timerData = useCountdown(mission.startDate, mission.endDate);
+  const isCounter = mission.metricType === 'counter';
+  const isDraggable = !mission.completed;
+  const accentColor =
+    mission.color && mission.color !== '#f6efdd' ? mission.color : passColor || '#1e90ff';
 
-    return (
-        <article
-            className={`ad ${mission.completed ? 'is-complete' : ''}`}
-            style={{ '--accent': passColor, backgroundColor: mission.color || '#f6efdd' }}
-            draggable={isDraggable}
-            onDragStart={isDraggable ? (e) => onDragStart(e, mission.id) : undefined}
-        >
-            <div className="ad-meta-top">
-                {mission.orden > 0 && (
-                    <span className="ad-order" title="Prioridad asignada">
-                        #{mission.orden}
-                    </span>
-                )}
-                <span className="ad-tag">
-                    <div className='pt-1'>
-                      {mission.starsValue}        
-                    </div>
+  return (
+    <article
+      className={`mission-card ${mission.completed ? 'is-complete' : ''}`}
+      style={!mission.completed ? { '--card-accent': accentColor } : undefined}
+      draggable={isDraggable}
+      onDragStart={isDraggable ? (e) => onDragStart?.(e, mission.id) : undefined}
+    >
+      <div className="mission-card-top">
+        <div className="mission-top-left">
+          {isDraggable && (
+            <span className="mission-grip" title="Arrastrar para ordenar">
+              <AppIcon name="drag_indicator" size={16} />
+            </span>
+          )}
+          {mission.orden > 0 && (
+            <span className="pill" style={{ padding: '2px 7px', fontSize: '0.68rem' }}>
+              #{mission.orden}
+            </span>
+          )}
+        </div>
 
-                    <span className="material-symbols-outlined ">stars</span>
-                </span>
+        <div className="mission-top-right">
+          <span className={`pill ${mission.completed ? 'pill--green' : 'pill--orange'}`}>
+            <span>+{mission.starsValue}</span>
+            <AppIcon name="star" filled size={12} />
+          </span>
+          <button
+            type="button"
+            className="mission-delete-btn"
+            title="Retirar misión"
+            onClick={() => onDelete(mission.id)}
+          >
+            <AppIcon name="close" size={16} />
+          </button>
+        </div>
+      </div>
+
+      <h4 className="mission-title">{mission.title}</h4>
+      {mission.description && <p className="mission-desc">{mission.description}</p>}
+
+      {timerData && (
+        <div className={`mission-timer is-${timerData.type}`}>
+          <AppIcon name="schedule" size={14} />
+          <span>{timerData.label}</span>
+          <strong>{timerData.clock}</strong>
+        </div>
+      )}
+
+      <div className="mission-footer">
+        {isCounter ? (
+          <>
+            <div className="mission-counter-row">
+              <span>
+                {mission.currentValue} / {mission.targetValue} {mission.unit || ''}
+              </span>
+              {!mission.completed && (
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  style={{ padding: '3px 10px', fontSize: '0.72rem' }}
+                  onClick={() => onIncrement(mission.id)}
+                >
+                  +1
+                </button>
+              )}
             </div>
-            {isDraggable && <span className="ad-grip" title="Arrastrar para ordenar">⋮⋮</span>}
-
-            <button
-                type="button"
-                className="ad-remove"
-                title="Retirar misión"
-                onClick={() => onDelete(mission.id)}
-            >
-                ✕
-            </button>
-
-            <h3>{mission.title}</h3>
-            {mission.description && <p>{mission.description}</p>}
-
-            {timerData && (
-                <div className={`ad-timer is-${timerData.type}`}>
-                    <span className="ad-timer-label">{timerData.label}</span>
-                    <span className="ad-timer-clock">{timerData.clock}</span>
-                </div>
+            <div className="mission-bar">
+              <div
+                className="mission-bar-fill"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    ((mission.currentValue || 0) / (mission.targetValue || 1)) * 100
+                  )}%`,
+                }}
+              />
+            </div>
+            {mission.completed && (
+              <span className="mission-done-badge">
+                <AppIcon name="check_circle" filled size={15} />
+                <span>Completada</span>
+              </span>
             )}
-
-            {isCounter ? (
-                <>
-                    <div className="ad-progress">
-                        <div className="ad-bar">
-                            <div
-                                className="ad-bar-fill"
-                                style={{ width: `${Math.min(100, (mission.currentValue / mission.targetValue) * 100)}%` }}
-                            />
-                        </div>
-                        <span>{mission.currentValue} / {mission.targetValue} {mission.unit || ''}</span>
-                    </div>
-                    {!mission.completed ? (
-                        <button
-                            type="button"
-                            className="btn btn--secondary"
-                            onClick={() => onIncrement(mission.id)}
-                        >
-                            +1 {mission.unit || ''}
-                        </button>
-                    ) : (
-                        <span className="ad-done">Cumplida ✓</span>
-                    )}
-                </>
-            ) : (
-                <>
-                    {!mission.completed ? (
-                        <button
-                            type="button"
-                            className="btn btn--complete"
-                            onClick={() => onComplete(mission.id)}
-                        >
-                            Marcar cumplida
-                        </button>
-                    ) : (
-                        <span className="ad-done">Cumplida ✓</span>
-                    )}
-                </>
-            )}
-        </article>
-    );
+          </>
+        ) : !mission.completed ? (
+          <button
+            type="button"
+            className="btn btn--primary mission-full-btn"
+            onClick={() => onComplete(mission.id)}
+          >
+            <AppIcon name="check" size={15} />
+            <span>Completar</span>
+          </button>
+        ) : (
+          <span className="mission-done-badge">
+            <AppIcon name="check_circle" filled size={15} />
+            <span>Completada</span>
+          </span>
+        )}
+      </div>
+    </article>
+  );
 }
