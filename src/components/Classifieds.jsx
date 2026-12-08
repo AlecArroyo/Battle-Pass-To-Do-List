@@ -104,9 +104,9 @@ export function Classifieds({
                   </p>
                 </div>
 
-                <span className={`pill ${m.completed ? 'pill--green' : 'pill--orange'}`}>
-                  <span>+{m.starsValue}</span>
-                  <AppIcon name="star" filled size={11} />
+                <span className={`moon-badge-3d moon-badge-3d--sm ${m.completed ? 'is-complete' : ''}`}>
+                  <span>{m.starsValue}</span>
+                  <AppIcon name="star" filled size={15} />
                 </span>
 
                 {!m.completed && (

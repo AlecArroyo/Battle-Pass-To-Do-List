@@ -7,7 +7,7 @@ export function ToastLayer({ toasts }) {
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={`toast-item ${t.type === 'bulletin--reward' ? 'is-reward' : ''}`}
+          className={`toast-item ${t.type === 'bulletin--reward' ? 'is-reward' : ''} ${t.leaving ? 'is-leaving' : ''}`}
         >
           <span className="toast-icon">
             <AppIcon name={t.icon} fallback="notifications" filled size={18} />
@@ -16,6 +16,7 @@ export function ToastLayer({ toasts }) {
             <strong>{t.title}</strong>
             <p>{t.message}</p>
           </div>
+          <span className="toast-progress" aria-hidden="true" />
         </div>
       ))}
     </div>

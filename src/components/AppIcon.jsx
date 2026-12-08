@@ -1,4 +1,5 @@
 import React from 'react';
+import moonIcon from '../assets/Dark-Dislay-Mode--Streamline-Plump.png';
 
 const EMOJI_TO_MATERIAL = {
   '⭐': 'star',
@@ -64,6 +65,17 @@ export function AppIcon({
   style = {},
 }) {
   const iconName = resolveIconName(name, fallback);
+  if (iconName === 'star' || iconName === 'stars') {
+    return (
+      <img
+        src={moonIcon}
+        alt=""
+        className={`app-icon-img ${className}`}
+        style={{ width: `${size}px`, height: `${size}px`, ...style }}
+        aria-hidden="true"
+      />
+    );
+  }
   return (
     <span
       className={`material-symbols-outlined app-icon ${filled ? 'is-filled' : ''} ${className}`}

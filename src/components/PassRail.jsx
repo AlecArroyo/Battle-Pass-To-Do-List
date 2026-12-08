@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppIcon } from './AppIcon';
 import { PassListSkeleton } from './Skeletons';
+import brandIcon from '../assets/Dark-Dislay-Mode--Streamline-Plump.png';
 
 export function PassRail({
   passes,
@@ -24,7 +25,7 @@ export function PassRail({
     <aside className="sidebar-card">
       <div className="brand-header">
         <div className="brand-mark">
-          <AppIcon name="stars" filled size={22} />
+          <img src={brandIcon} alt="Pases de Vida" className="brand-mark-img" />
         </div>
         <div>
           <h1 className="brand-title">Pases de Vida</h1>
@@ -33,6 +34,10 @@ export function PassRail({
       </div>
 
       <nav className="nav-switcher" aria-label="Navegación principal">
+        <span
+          className={`nav-switcher-thumb ${activeView === 'streaks' ? 'is-streaks' : ''}`}
+          aria-hidden="true"
+        />
         <button
           type="button"
           className={`nav-tab ${activeView === 'passes' ? 'is-active' : ''}`}
@@ -43,14 +48,14 @@ export function PassRail({
         </button>
         <button
           type="button"
-          className={`nav-tab ${activeView === 'streaks' ? 'is-active' : ''}`}
+          className={`nav-tab ${activeView === 'streaks' ? 'is-active is-streaks' : ''}`}
           onClick={() => onChangeView('streaks')}
         >
           <AppIcon
             name="local_fire_department"
             filled={activeView === 'streaks'}
             size={16}
-            style={{ color: activeView === 'streaks' ? 'var(--blue-soft)' : 'var(--orange-soft)' }}
+            style={{ color: 'var(--orange-soft)' }}
           />
           <span>Streaks</span>
           {streaks.length > 0 && (

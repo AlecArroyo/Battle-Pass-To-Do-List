@@ -16,6 +16,7 @@ import { PassModal } from './components/Modals/PassModal';
 import { MissionModal } from './components/Modals/MissionModal';
 import { LevelUpModal } from './components/Modals/LevelUpModal';
 import { StreakModal } from './components/Modals/StreakModal';
+import { ConfirmModal } from './components/Modals/ConfirmModal';
 
 export default function App() {
   const [activeView, setActiveView] = useState('passes');
@@ -35,6 +36,7 @@ export default function App() {
   const [starAnim, setStarAnim] = useState(null);
   const [streakModalOpen, setStreakModalOpen] = useState(false);
   const [editingStreak, setEditingStreak] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
 
   useEffect(() => {
     setIsLoading(true);
@@ -60,10 +62,15 @@ export default function App() {
 
   const addToast = (title, message, icon = 'notifications', type = '') => {
     const id = crypto.randomUUID();
-    setToasts((prev) => [...prev, { id, title, message, icon, type }]);
+    setToasts((prev) => [...prev, { id, title, message, icon, type, leaving: false }]);
+    setTimeout(() => {
+      setToasts((prev) =>
+        prev.map((t) => (t.id === id ? { ...t, leaving: true } : t))
+      );
+    }, 2650);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3000);
+    }, 3050);
   };
 
   const updateLocalPass = (updated) => {
@@ -137,10 +144,23 @@ export default function App() {
     triggerMissionCelebration(missionBefore, updated, prevLvl, prevStars);
   };
 
-  const handleDeleteMission = async (missionId) => {
-    if (!confirm('¿Retirar esta misión?')) return;
-    const updated = await storage.deleteMission(activePass.id, missionId);
-    updateLocalPass(updated);
+  const handleDeleteMission = (missionId) => {
+    if (!activePass) return;
+    const mission = (activePass.missions || []).find((m) => m.id === missionId);
+    setConfirmState({
+      icon: 'delete',
+      tone: 'danger',
+      title: '¿Retirar esta misión?',
+      description: mission
+        ? `Se eliminará «${mission.title}» de este pase.`
+        : 'Esta acción no se puede deshacer.',
+      confirmLabel: 'Retirar misión',
+      onConfirm: async () => {
+        const updated = await storage.deleteMission(activePass.id, missionId);
+        updateLocalPass(updated);
+        setConfirmState(null);
+      },
+    });
   };
 
   const handleClaimReward = async (level) => {
@@ -158,24 +178,24 @@ export default function App() {
     if (!dragged || Number(dragged.orden) === targetSlot) return;
 
     const previousSlot = Number(dragged.orden) || 0;
+    const existing =
+      targetSlot > 0
+        ? activePass.missions.find(
+            (m) => !m.completed && Number(m.orden) === targetSlot && m.id !== missionId
+          )
+        : null;
 
-    if (targetSlot > 0) {
-      const existing = activePass.missions.find(
-        (m) => !m.completed && Number(m.orden) === targetSlot && m.id !== missionId
-      );
-      if (existing) {
-        await storage.updateMission(activePass.id, existing.id, {
-          ...existing,
-          orden: previousSlot,
-        });
-      }
-    }
-
-    const updated = await storage.updateMission(activePass.id, missionId, {
-      ...dragged,
-      orden: targetSlot,
-    });
-    updateLocalPass(updated);
+    // 1. Actualización optimista inmediata para que la animación FLIP se dispare al instante
+    const snapshot = activePass;
+    const optimisticPass = {
+      ...activePass,
+      missions: activePass.missions.map((m) => {
+        if (m.id === missionId) return { ...m, orden: targetSlot };
+        if (existing && m.id === existing.id) return { ...m, orden: previousSlot };
+        return m;
+      }),
+    };
+    updateLocalPass(optimisticPass);
 
     addToast(
       'Prioridad actualizada',
@@ -184,6 +204,23 @@ export default function App() {
         : `«${dragged.title}» movida a espera`,
       'swap_horiz'
     );
+
+    // 2. Persistir en segundo plano en MongoDB
+    try {
+      if (existing) {
+        await storage.updateMission(activePass.id, existing.id, {
+          ...existing,
+          orden: previousSlot,
+        });
+      }
+      const updated = await storage.updateMission(activePass.id, missionId, {
+        ...dragged,
+        orden: targetSlot,
+      });
+      updateLocalPass(updated);
+    } catch {
+      updateLocalPass(snapshot);
+    }
   };
 
   const updateLocalStreak = (saved) => {
@@ -208,23 +245,38 @@ export default function App() {
     );
   };
 
-  const handleResetStreak = async (streak) => {
-    if (
-      !confirm(
-        `¿Reiniciar la racha «${streak.title}»? Tu récord de ${streak.bestStreak} días se conservará.`
-      )
-    ) {
-      return;
-    }
-    const updated = await storage.resetStreak(streak.id);
-    updateLocalStreak(updated);
-    addToast('Racha reiniciada', `«${updated.title}» volvió a 0.`, 'restart_alt');
+  const handleResetStreak = (streak) => {
+    setConfirmState({
+      icon: 'restart_alt',
+      tone: 'orange',
+      title: '¿Reiniciar esta racha?',
+      description: `«${streak.title}» volverá a 0 días, pero tu récord de ${streak.bestStreak} ${streak.bestStreak === 1 ? 'día' : 'días'} se conservará.`,
+      confirmLabel: 'Reiniciar racha',
+      onConfirm: async () => {
+        const updated = await storage.resetStreak(streak.id);
+        updateLocalStreak(updated);
+        setConfirmState(null);
+        addToast('Racha reiniciada', `«${updated.title}» volvió a 0.`, 'restart_alt');
+      },
+    });
   };
 
-  const handleDeleteStreak = async (streakId) => {
-    if (!confirm('¿Eliminar este streak?')) return;
-    await storage.deleteStreak(streakId);
-    setStreaks((prev) => prev.filter((s) => s.id !== streakId));
+  const handleDeleteStreak = (streakId) => {
+    const target = streaks.find((s) => s.id === streakId);
+    setConfirmState({
+      icon: 'delete',
+      tone: 'danger',
+      title: '¿Eliminar este streak?',
+      description: target
+        ? `Se borrará «${target.title}» y su historial de forma permanente.`
+        : 'Esta acción no se puede deshacer.',
+      confirmLabel: 'Eliminar streak',
+      onConfirm: async () => {
+        await storage.deleteStreak(streakId);
+        setStreaks((prev) => prev.filter((s) => s.id !== streakId));
+        setConfirmState(null);
+      },
+    });
   };
 
   return (
@@ -304,12 +356,22 @@ export default function App() {
                       setEditingPass(activePass);
                       setPassModalOpen(true);
                     }}
-                    onDelete={async () => {
-                      if (!confirm('¿Eliminar este pase de batalla?')) return;
-                      await storage.deleteBattlePass(activePass.id);
-                      const remaining = passes.filter((p) => p.id !== activePass.id);
-                      setPasses(remaining);
-                      setActivePassId(remaining[0]?.id || null);
+                    onDelete={() => {
+                      const passToDelete = activePass;
+                      setConfirmState({
+                        icon: 'delete_forever',
+                        tone: 'danger',
+                        title: '¿Eliminar pase de batalla?',
+                        description: `Se eliminará «${passToDelete.name}» junto con todas sus misiones y recompensas.`,
+                        confirmLabel: 'Eliminar pase',
+                        onConfirm: async () => {
+                          await storage.deleteBattlePass(passToDelete.id);
+                          const remaining = passes.filter((p) => p.id !== passToDelete.id);
+                          setPasses(remaining);
+                          setActivePassId(remaining[0]?.id || null);
+                          setConfirmState(null);
+                        },
+                      });
                     }}
                   />
 
@@ -421,6 +483,13 @@ export default function App() {
           key={missionReward.id}
           reward={missionReward}
           onClose={handleCloseMissionReward}
+        />
+      )}
+
+      {confirmState && (
+        <ConfirmModal
+          {...confirmState}
+          onCancel={() => setConfirmState(null)}
         />
       )}
 

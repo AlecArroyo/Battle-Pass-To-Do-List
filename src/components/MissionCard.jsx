@@ -38,9 +38,9 @@ export function MissionCard({
         </div>
 
         <div className="mission-top-right">
-          <span className={`pill ${mission.completed ? 'pill--green' : 'pill--orange'}`}>
-            <span>+{mission.starsValue}</span>
-            <AppIcon name="star" filled size={12} />
+          <span className={`moon-badge-3d ${mission.completed ? 'is-complete' : ''}`}>
+            <span>{mission.starsValue}</span>
+            <AppIcon name="star" filled size={18} />
           </span>
           <button
             type="button"
