@@ -4,6 +4,42 @@ export interface Env {
   MONGODB_URI: string;
   MONGODB_DB_NAME?: string;
   MONGODB_COLLECTION_NAME?: string;
+  MONGODB_STREAKS_COLLECTION_NAME?: string;
+}
+
+export type StreakMode = "auto" | "checkin";
+
+export interface StreakDto {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  color: string;
+  mode: StreakMode;
+  startedAt: string;
+  currentStreak: number;
+  bestStreak: number;
+  lastCheckInAt: string | null;
+  checkedInToday: boolean;
+  resetCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StreakDoc {
+  _id: ObjectId;
+  title: string;
+  description: string;
+  icon: string;
+  color: string;
+  mode: StreakMode;
+  startedAt: Date;
+  currentStreak: number;
+  bestStreak: number;
+  lastCheckInAt: Date | null;
+  resetCount: number;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export type MetricType = "boolean" | "counter";

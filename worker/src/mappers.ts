@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { computeEffectiveStreak } from "./logic.ts";
 import type {
   BattlePassDoc,
   BattlePassDto,
@@ -7,6 +8,9 @@ import type {
   MissionDto,
   RewardDoc,
   RewardDto,
+  StreakDoc,
+  StreakDto,
+  StreakMode,
 } from "./types";
 
 const HEX_24_REGEX = /^[0-9a-fA-F]{24}$/;
@@ -187,5 +191,92 @@ export function toBattlePassDto(doc: BattlePassDoc): BattlePassDto {
     updatedAt: toIsoOrNow(doc.updatedAt),
     missions: Array.isArray(doc.missions) ? doc.missions.map(toMissionDto) : [],
     rewards: Array.isArray(doc.rewards) ? doc.rewards.map(toRewardDto) : [],
+  };
+}
+
+export function normalizeStreakForDb(
+  raw: Record<string, unknown>,
+  objectId: ObjectId,
+  now: Date,
+  existing?: StreakDoc
+): StreakDoc {
+  const mode: StreakMode =
+    raw.mode === "checkin"
+      ? "checkin"
+      : raw.mode === "auto"
+        ? "auto"
+        : existing?.mode ?? "auto";
+
+  const startedAt =
+    "startedAt" in raw
+      ? toDateOrNow(raw.startedAt, now)
+      : existing?.startedAt ?? now;
+
+  const currentStreak =
+    "currentStreak" in raw
+      ? Math.max(0, toInt(raw.currentStreak, 0))
+      : existing?.currentStreak ?? 0;
+
+  const baseBest =
+    "bestStreak" in raw
+      ? Math.max(0, toInt(raw.bestStreak, 0))
+      : existing?.bestStreak ?? 0;
+
+  const doc: StreakDoc = {
+    _id: objectId,
+    title:
+      typeof raw.title === "string"
+        ? raw.title.trim()
+        : existing?.title ?? "",
+    description:
+      typeof raw.description === "string"
+        ? raw.description.trim()
+        : existing?.description ?? "",
+    icon:
+      typeof raw.icon === "string" && raw.icon.trim()
+        ? raw.icon.trim()
+        : existing?.icon ?? "🔥",
+    color:
+      typeof raw.color === "string" && raw.color.trim()
+        ? raw.color.trim()
+        : existing?.color ?? "#7c2430",
+    mode,
+    startedAt,
+    currentStreak,
+    bestStreak: baseBest,
+    lastCheckInAt:
+      "lastCheckInAt" in raw
+        ? toDateOrNull(raw.lastCheckInAt)
+        : existing?.lastCheckInAt ?? null,
+    resetCount:
+      "resetCount" in raw
+        ? Math.max(0, toInt(raw.resetCount, 0))
+        : existing?.resetCount ?? 0,
+    createdAt: existing ? existing.createdAt : now,
+    updatedAt: now,
+  };
+
+  const effective = computeEffectiveStreak(doc, now);
+  doc.bestStreak = Math.max(doc.bestStreak, effective.bestStreak);
+  return doc;
+}
+
+export function toStreakDto(doc: StreakDoc, now: Date = new Date()): StreakDto {
+  const effective = computeEffectiveStreak(doc, now);
+  return {
+    id: doc._id.toString(),
+    title: doc.title ?? "",
+    description: doc.description ?? "",
+    icon: doc.icon ?? "🔥",
+    color: doc.color ?? "#7c2430",
+    mode: doc.mode === "checkin" ? "checkin" : "auto",
+    startedAt: toIsoOrNow(doc.startedAt),
+    currentStreak: effective.currentStreak,
+    bestStreak: effective.bestStreak,
+    lastCheckInAt: toIsoOrNull(doc.lastCheckInAt),
+    checkedInToday: effective.checkedInToday,
+    resetCount: doc.resetCount ?? 0,
+    createdAt: toIsoOrNow(doc.createdAt),
+    updatedAt: toIsoOrNow(doc.updatedAt),
   };
 }

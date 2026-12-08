@@ -12,7 +12,12 @@ class LocalStorageAdapter {
   }
   _read(){
     const raw = localStorage.getItem(this.key);
-    return raw ? JSON.parse(raw) : { battlePasses: [] };
+    if (!raw) return { battlePasses: [], streaks: [] };
+    const parsed = JSON.parse(raw);
+    return {
+      battlePasses: Array.isArray(parsed.battlePasses) ? parsed.battlePasses : [],
+      streaks: Array.isArray(parsed.streaks) ? parsed.streaks : []
+    };
   }
   _write(data){
     localStorage.setItem(this.key, JSON.stringify(data));
@@ -137,6 +142,106 @@ class LocalStorageAdapter {
     }
     return pass;
   }
+
+  _utcDay(date){
+    const d = new Date(date);
+    return Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 86400000);
+  }
+  _hydrateStreak(s){
+    const today = this._utcDay(new Date());
+    if(s.mode === 'checkin'){
+      if(!s.lastCheckInAt){
+        return { ...s, checkedInToday: false, bestStreak: Math.max(s.bestStreak || 0, s.currentStreak || 0) };
+      }
+      const diff = today - this._utcDay(s.lastCheckInAt);
+      if(diff <= 0) return { ...s, checkedInToday: true, bestStreak: Math.max(s.bestStreak || 0, s.currentStreak || 0) };
+      if(diff === 1) return { ...s, checkedInToday: false, bestStreak: Math.max(s.bestStreak || 0, s.currentStreak || 0) };
+      return { ...s, currentStreak: 0, checkedInToday: false };
+    }
+    const days = Math.max(0, today - this._utcDay(s.startedAt || s.createdAt));
+    return { ...s, currentStreak: days, bestStreak: Math.max(s.bestStreak || 0, days), checkedInToday: false };
+  }
+  async getStreaks(){
+    return this._read().streaks.map(s => this._hydrateStreak(s));
+  }
+  async createStreak(data){
+    const store = this._read();
+    const now = new Date().toISOString();
+    const streak = {
+      id: crypto.randomUUID(),
+      title: data.title || '',
+      description: data.description || '',
+      icon: data.icon || '🔥',
+      color: data.color || '#7c2430',
+      mode: data.mode === 'checkin' ? 'checkin' : 'auto',
+      startedAt: data.startedAt || now,
+      currentStreak: 0,
+      bestStreak: 0,
+      lastCheckInAt: null,
+      resetCount: 0,
+      createdAt: now,
+      updatedAt: now
+    };
+    const hydrated = this._hydrateStreak(streak);
+    streak.bestStreak = hydrated.bestStreak;
+    store.streaks.unshift(streak);
+    this._write(store);
+    return hydrated;
+  }
+  async updateStreak(id, updates){
+    const store = this._read();
+    const streak = store.streaks.find(s => s.id === id);
+    if(!streak) throw new Error('Streak no encontrado');
+    Object.assign(streak, updates, { updatedAt: new Date().toISOString() });
+    const hydrated = this._hydrateStreak(streak);
+    streak.bestStreak = hydrated.bestStreak;
+    this._write(store);
+    return hydrated;
+  }
+  async deleteStreak(id){
+    const store = this._read();
+    store.streaks = store.streaks.filter(s => s.id !== id);
+    this._write(store);
+    return null;
+  }
+  async checkInStreak(id){
+    const store = this._read();
+    const streak = store.streaks.find(s => s.id === id);
+    if(!streak) throw new Error('Streak no encontrado');
+    const now = new Date().toISOString();
+    const today = this._utcDay(now);
+    if(streak.mode === 'checkin'){
+      if(!streak.lastCheckInAt){
+        streak.currentStreak = 1;
+        streak.startedAt = now;
+      } else {
+        const diff = today - this._utcDay(streak.lastCheckInAt);
+        if(diff <= 0) return this._hydrateStreak(streak);
+        if(diff === 1) streak.currentStreak = (streak.currentStreak || 0) + 1;
+        else { streak.currentStreak = 1; streak.startedAt = now; }
+      }
+      streak.lastCheckInAt = now;
+      streak.bestStreak = Math.max(streak.bestStreak || 0, streak.currentStreak);
+      streak.updatedAt = now;
+      this._write(store);
+    }
+    return this._hydrateStreak(streak);
+  }
+  async resetStreak(id){
+    const store = this._read();
+    const streak = store.streaks.find(s => s.id === id);
+    if(!streak) throw new Error('Streak no encontrado');
+    const hydrated = this._hydrateStreak(streak);
+    const now = new Date().toISOString();
+    streak.bestStreak = hydrated.bestStreak;
+    streak.currentStreak = 0;
+    streak.startedAt = now;
+    streak.lastCheckInAt = null;
+    streak.resetCount = (streak.resetCount || 0) + 1;
+    streak.updatedAt = now;
+    this._write(store);
+    return this._hydrateStreak(streak);
+  }
 }
 
 class ApiStorageAdapter {
@@ -160,6 +265,12 @@ class ApiStorageAdapter {
   completeMission(bpId, mId){ return this._req(`/battlepasses/${bpId}/missions/${mId}/complete`, { method:'POST' }); }
   incrementMission(bpId, mId, amount = 1){ return this._req(`/battlepasses/${bpId}/missions/${mId}/progress`, { method:'POST', body: JSON.stringify({ amount }) }); }
   claimReward(bpId, level){ return this._req(`/battlepasses/${bpId}/rewards/${level}/claim`, { method:'POST' }); }
+  getStreaks(){ return this._req('/streaks'); }
+  createStreak(data){ return this._req('/streaks', { method:'POST', body: JSON.stringify(data) }); }
+  updateStreak(id, data){ return this._req(`/streaks/${id}`, { method:'PUT', body: JSON.stringify(data) }); }
+  deleteStreak(id){ return this._req(`/streaks/${id}`, { method:'DELETE' }); }
+  checkInStreak(id){ return this._req(`/streaks/${id}/checkin`, { method:'POST' }); }
+  resetStreak(id){ return this._req(`/streaks/${id}/reset`, { method:'POST' }); }
 }
 
 export const storage = CONFIG.storageMode === 'api'

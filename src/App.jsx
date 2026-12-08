@@ -8,14 +8,18 @@ import { HeadlineBlock } from './components/HeadlineBlock';
 import { PrizeBoard } from './components/PrizeBoard';
 import { EditorialBoard } from './components/EditorialBoard';
 import { Classifieds } from './components/Classifieds';
+import { StreaksBoard } from './components/StreaksBoard';
 import { ToastLayer } from './components/ToastLayer';
 
 import { PassModal } from './components/Modals/PassModal';
 import { MissionModal } from './components/Modals/MissionModal';
 import { LevelUpModal } from './components/Modals/LevelUpModal';
+import { StreakModal } from './components/Modals/StreakModal';
 
 export default function App() {
+  const [activeView, setActiveView] = useState('passes');
   const [passes, setPasses] = useState([]);
+  const [streaks, setStreaks] = useState([]);
   const [activePassId, setActivePassId] = useState(null);
   const [carouselPage, setCarouselPage] = useState(1);
   const [toasts, setToasts] = useState([]);
@@ -26,12 +30,18 @@ export default function App() {
   const [editingPass, setEditingPass] = useState(null);
   const [missionModalOpen, setMissionModalOpen] = useState(false);
   const [levelUpPass, setLevelUpPass] = useState(null);
+  const [streakModalOpen, setStreakModalOpen] = useState(false);
+  const [editingStreak, setEditingStreak] = useState(null);
 
   useEffect(() => {
     setIsLoading(true);
-    storage.getBattlePasses()
-      .then((list) => {
+    Promise.all([
+      storage.getBattlePasses(),
+      storage.getStreaks().catch(() => [])
+    ])
+      .then(([list, streakList]) => {
         setPasses(list);
+        setStreaks(streakList);
         if (list[0]) {
           setActivePassId(list[0].id);
           setCarouselPage(Math.ceil(list[0].currentLevel / 5) || 1);
@@ -117,13 +127,67 @@ export default function App() {
     );
   };
 
+  const updateLocalStreak = (saved) => {
+    setStreaks(prev => {
+      const idx = prev.findIndex(s => s.id === saved.id);
+      if (idx > -1) {
+        const next = [...prev];
+        next[idx] = saved;
+        return next;
+      }
+      return [saved, ...prev];
+    });
+  };
+
+  const handleCheckInStreak = async (streakId) => {
+    const updated = await storage.checkInStreak(streakId);
+    updateLocalStreak(updated);
+    addToast('¡Racha al día!', `${updated.title}: ${updated.currentStreak} ${updated.currentStreak === 1 ? 'día' : 'días'}`, updated.icon || '🔥');
+  };
+
+  const handleResetStreak = async (streak) => {
+    if (!confirm(`¿Reiniciar la racha «${streak.title}»? Tu récord de ${streak.bestStreak} días se conservará.`)) return;
+    const updated = await storage.resetStreak(streak.id);
+    updateLocalStreak(updated);
+    addToast('Racha reiniciada', `«${updated.title}» volvió a 0. ¡A por un nuevo récord!`, '↺');
+  };
+
+  const handleDeleteStreak = async (streakId) => {
+    if (!confirm('¿Eliminar este streak?')) return;
+    await storage.deleteStreak(streakId);
+    setStreaks(prev => prev.filter(s => s.id !== streakId));
+  };
+
   return (
     <>
       <div className="paper-texture"></div>
 
-      <Masthead />
+      <Masthead
+        activeView={activeView}
+        onChangeView={setActiveView}
+        streaksCount={streaks.length}
+      />
 
-      <div className="broadsheet-grid">
+      {activeView === 'streaks' ? (
+        <main className="streaks-page">
+          <StreaksBoard
+            streaks={streaks}
+            isLoading={isLoading}
+            onNewStreak={() => {
+              setEditingStreak(null);
+              setStreakModalOpen(true);
+            }}
+            onEditStreak={(streak) => {
+              setEditingStreak(streak);
+              setStreakModalOpen(true);
+            }}
+            onDeleteStreak={handleDeleteStreak}
+            onCheckInStreak={handleCheckInStreak}
+            onResetStreak={handleResetStreak}
+          />
+        </main>
+      ) : (
+        <div className="broadsheet-grid">
         <PassRail
           passes={passes}
           activePassId={activePassId}
@@ -197,8 +261,24 @@ export default function App() {
           )}
         </main>
       </div>
+      )}
 
       {/* Modales */}
+      {streakModalOpen && (
+        <StreakModal
+          streak={editingStreak}
+          onClose={() => setStreakModalOpen(false)}
+          onSave={(saved) => {
+            updateLocalStreak(saved);
+            setStreakModalOpen(false);
+            addToast(
+              editingStreak ? 'Streak actualizado' : 'Nuevo streak publicado',
+              saved.title,
+              saved.icon || '🔥'
+            );
+          }}
+        />
+      )}
       {passModalOpen && (
         <PassModal
           pass={editingPass}

@@ -1,13 +1,20 @@
 import { Hono, type Context } from "hono";
 import { ObjectId } from "mongodb";
-import { withBattlePassesCollection } from "./db";
-import { addStars, normalizeRewardIcon } from "./logic";
+import { withBattlePassesCollection, withStreaksCollection } from "./db";
+import {
+  addStars,
+  applyStreakCheckIn,
+  applyStreakReset,
+  normalizeRewardIcon,
+} from "./logic";
 import {
   isValidObjectId,
   normalizeBattlePassForDb,
   normalizeNewMissionForDb,
+  normalizeStreakForDb,
   toBattlePassDto,
   toDateOrNull,
+  toStreakDto,
 } from "./mappers";
 import type { Env } from "./types";
 
@@ -19,6 +26,7 @@ const CORS_HEADERS: Record<string, string> = {
 
 const NOT_FOUND_PASS = { message: "Pase de batalla no encontrado" };
 const NOT_FOUND_MISSION = { message: "Misión no encontrada" };
+const NOT_FOUND_STREAK = { message: "Streak no encontrado" };
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -479,6 +487,158 @@ app.post("/api/battlepasses/:battlePassId/rewards/:level/claim", async (c) => {
   }
 
   return c.json(toBattlePassDto(updated), 200);
+});
+
+// =====================================================================
+// STREAKS (/api/streaks)
+// =====================================================================
+
+// GET /api/streaks
+app.get("/api/streaks", async (c) => {
+  const docs = await withStreaksCollection(c.env, (col) =>
+    col.find({}).sort({ createdAt: -1 }).toArray()
+  );
+  const now = new Date();
+  return c.json(docs.map((doc) => toStreakDto(doc, now)), 200);
+});
+
+// GET /api/streaks/:id
+app.get("/api/streaks/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!isValidObjectId(id)) {
+    return c.json(NOT_FOUND_STREAK, 404);
+  }
+
+  const doc = await withStreaksCollection(c.env, (col) =>
+    col.findOne({ _id: new ObjectId(id) })
+  );
+  if (!doc) {
+    return c.json(NOT_FOUND_STREAK, 404);
+  }
+
+  return c.json(toStreakDto(doc), 200);
+});
+
+// POST /api/streaks
+app.post("/api/streaks", async (c) => {
+  const body = await parseJsonObject(c);
+  const now = new Date();
+  const objectId =
+    typeof body.id === "string" && isValidObjectId(body.id)
+      ? new ObjectId(body.id)
+      : new ObjectId();
+
+  const doc = normalizeStreakForDb(body, objectId, now);
+  await withStreaksCollection(c.env, (col) => col.insertOne(doc));
+
+  const dto = toStreakDto(doc, now);
+  return c.json(dto, 201, {
+    Location: `/api/streaks/${dto.id}`,
+  });
+});
+
+// PUT /api/streaks/:id
+app.put("/api/streaks/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!isValidObjectId(id)) {
+    return c.json(NOT_FOUND_STREAK, 404);
+  }
+
+  const body = await parseJsonObject(c);
+  const objectId = new ObjectId(id);
+
+  const updated = await withStreaksCollection(c.env, async (col) => {
+    const existing = await col.findOne({ _id: objectId });
+    if (!existing) {
+      return null;
+    }
+
+    const now = new Date();
+    const doc = normalizeStreakForDb(body, objectId, now, existing);
+    await col.replaceOne({ _id: objectId }, doc);
+    return doc;
+  });
+
+  if (!updated) {
+    return c.json(NOT_FOUND_STREAK, 404);
+  }
+
+  return c.json(toStreakDto(updated), 200);
+});
+
+// DELETE /api/streaks/:id
+app.delete("/api/streaks/:id", async (c) => {
+  const id = c.req.param("id");
+  if (!isValidObjectId(id)) {
+    return c.json(NOT_FOUND_STREAK, 404);
+  }
+
+  const deletedCount = await withStreaksCollection(c.env, async (col) => {
+    const result = await col.deleteOne({ _id: new ObjectId(id) });
+    return result.deletedCount;
+  });
+
+  if (deletedCount === 0) {
+    return c.json(NOT_FOUND_STREAK, 404);
+  }
+
+  return c.body(null, 204);
+});
+
+// POST /api/streaks/:id/checkin
+app.post("/api/streaks/:id/checkin", async (c) => {
+  const id = c.req.param("id");
+  if (!isValidObjectId(id)) {
+    return c.json(NOT_FOUND_STREAK, 404);
+  }
+
+  const objectId = new ObjectId(id);
+  const now = new Date();
+  const updated = await withStreaksCollection(c.env, async (col) => {
+    const doc = await col.findOne({ _id: objectId });
+    if (!doc) {
+      return null;
+    }
+
+    const changed = applyStreakCheckIn(doc, now);
+    if (changed) {
+      await col.replaceOne({ _id: objectId }, doc);
+    }
+    return doc;
+  });
+
+  if (!updated) {
+    return c.json(NOT_FOUND_STREAK, 404);
+  }
+
+  return c.json(toStreakDto(updated, now), 200);
+});
+
+// POST /api/streaks/:id/reset
+app.post("/api/streaks/:id/reset", async (c) => {
+  const id = c.req.param("id");
+  if (!isValidObjectId(id)) {
+    return c.json(NOT_FOUND_STREAK, 404);
+  }
+
+  const objectId = new ObjectId(id);
+  const now = new Date();
+  const updated = await withStreaksCollection(c.env, async (col) => {
+    const doc = await col.findOne({ _id: objectId });
+    if (!doc) {
+      return null;
+    }
+
+    applyStreakReset(doc, now);
+    await col.replaceOne({ _id: objectId }, doc);
+    return doc;
+  });
+
+  if (!updated) {
+    return c.json(NOT_FOUND_STREAK, 404);
+  }
+
+  return c.json(toStreakDto(updated, now), 200);
 });
 
 export default app;

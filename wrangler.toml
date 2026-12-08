@@ -14,3 +14,4 @@ enabled = true
 [vars]
 MONGODB_DB_NAME = "PasesDeVidaDb"
 MONGODB_COLLECTION_NAME = "BattlePasses"
+MONGODB_STREAKS_COLLECTION_NAME = "Streaks"

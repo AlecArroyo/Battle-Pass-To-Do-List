@@ -1863,3 +1863,304 @@ button, input, textarea, select {
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   }
 }
+
+
+/* =====================================================================
+   17. NAVEGACIÓN DE SECCIONES Y TABLERO DE STREAKS (RACHAS)
+   ===================================================================== */
+.masthead-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.masthead-tab {
+  appearance: none;
+  background: transparent;
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--radius);
+  padding: 5px 12px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.masthead-tab:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.masthead-tab.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper-card);
+}
+
+.streaks-page {
+  position: relative;
+  z-index: 1;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 24px 18px 64px;
+}
+
+.streaks-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 16px;
+  margin-bottom: 24px;
+  border-bottom: 3px double var(--ink);
+}
+
+.streaks-kicker {
+  margin: 0 0 4px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--red);
+}
+
+.streaks-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 3.2vw, 2.6rem);
+  line-height: 1.05;
+  color: var(--ink);
+}
+
+.streaks-subtitle {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.98rem;
+}
+
+.streaks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 20px;
+}
+
+.streak-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: var(--paper-card);
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 18px 18px 16px;
+  box-shadow: 4px 4px 0 var(--shadow-ink);
+  overflow: hidden;
+}
+
+.streak-card-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 5px;
+  background: var(--streak-accent, var(--red));
+}
+
+.streak-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.streak-card-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.streak-icon {
+  font-size: 1.65rem;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.streak-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  line-height: 1.2;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.streak-mode-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid var(--rule-soft);
+  color: var(--ink-soft);
+  background: var(--paper);
+}
+
+.streak-mode-badge--checkin {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.streak-card-tools {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.streak-icon-btn {
+  padding: 4px 8px;
+  font-size: 0.75rem;
+}
+
+.streak-icon-btn--danger:hover {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.streak-description {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.96rem;
+  line-height: 1.4;
+}
+
+.streak-counter-box {
+  background: var(--paper);
+  border: 1px dashed var(--rule-soft);
+  border-radius: var(--radius);
+  padding: 14px 12px;
+  text-align: center;
+}
+
+.streak-counter-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+}
+
+.streak-days-number {
+  font-family: var(--font-display);
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--streak-accent, var(--red));
+}
+
+.streak-days-label {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+
+.streak-meta {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule-soft);
+  font-size: 0.82rem;
+  color: var(--ink-mut);
+}
+
+.streak-meta strong {
+  color: var(--ink);
+}
+
+.streak-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.streak-btn-done {
+  border-color: var(--green);
+  color: var(--green);
+  opacity: 0.85;
+  cursor: default;
+}
+
+.streak-mode-fieldset {
+  border: 1px solid var(--rule-soft);
+  border-radius: var(--radius);
+  padding: 10px 12px 12px;
+  margin: 0;
+}
+
+.streak-mode-fieldset legend {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0 6px;
+  color: var(--ink-soft);
+}
+
+.streak-mode-options {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.streak-mode-option {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--rule-soft);
+  border-radius: var(--radius);
+  background: var(--paper);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.streak-mode-option input[type="radio"] {
+  display: none;
+}
+
+.streak-mode-option.is-selected {
+  border-color: var(--red);
+  background: var(--paper-card);
+  box-shadow: 2px 2px 0 var(--shadow-ink);
+}
+
+.streak-mode-option-title {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 0.94rem;
+}
+
+.streak-mode-option-desc {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  line-height: 1.35;
+}

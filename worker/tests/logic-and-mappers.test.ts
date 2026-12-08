@@ -1,12 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ObjectId } from "mongodb";
-import { addStars, normalizeRewardIcon } from "../src/logic.ts";
+import {
+  addStars,
+  applyStreakCheckIn,
+  applyStreakReset,
+  computeEffectiveStreak,
+  normalizeRewardIcon,
+} from "../src/logic.ts";
 import {
   isValidObjectId,
   normalizeBattlePassForDb,
   normalizeNewMissionForDb,
+  normalizeStreakForDb,
   toBattlePassDto,
+  toStreakDto,
 } from "../src/mappers.ts";
 
 test("addStars sube múltiples niveles y mantiene el resto de estrellas", () => {
@@ -76,4 +84,63 @@ test("isValidObjectId rechaza ids inválidos", () => {
   assert.equal(isValidObjectId("123"), false);
   assert.equal(isValidObjectId("zzzzzzzzzzzzzzzzzzzzzzzz"), false);
   assert.equal(isValidObjectId(new ObjectId().toString()), true);
+});
+
+test("Streak modo auto calcula días desde startedAt y preserva bestStreak al reiniciar", () => {
+  const start = new Date("2026-12-01T10:00:00.000Z");
+  const day6 = new Date("2026-12-07T15:00:00.000Z");
+  const doc = normalizeStreakForDb(
+    {
+      title: "Duchas frías",
+      description: "Cantidad de días sin bañarme con agua caliente",
+      mode: "auto",
+      startedAt: start.toISOString(),
+    },
+    new ObjectId(),
+    start
+  );
+
+  const dtoBefore = toStreakDto(doc, day6);
+  assert.equal(dtoBefore.currentStreak, 6);
+  assert.equal(dtoBefore.bestStreak, 6);
+  assert.equal("_id" in dtoBefore, false);
+
+  applyStreakReset(doc, day6);
+  const dtoAfter = toStreakDto(doc, day6);
+  assert.equal(dtoAfter.currentStreak, 0);
+  assert.equal(dtoAfter.bestStreak, 6);
+  assert.equal(dtoAfter.resetCount, 1);
+});
+
+test("Streak modo checkin suma días consecutivos, es idempotente el mismo día y se reinicia si se pierde un día", () => {
+  const day1 = new Date("2026-12-01T12:00:00.000Z");
+  const day1Later = new Date("2026-12-01T20:00:00.000Z");
+  const day2 = new Date("2026-12-02T09:00:00.000Z");
+  const day5 = new Date("2026-12-05T09:00:00.000Z");
+
+  const doc = normalizeStreakForDb(
+    { title: "Leer 20 min", description: "Leer cada día", mode: "checkin" },
+    new ObjectId(),
+    day1
+  );
+
+  assert.equal(applyStreakCheckIn(doc, day1), true);
+  assert.equal(doc.currentStreak, 1);
+  assert.equal(applyStreakCheckIn(doc, day1Later), false); // mismo día
+  assert.equal(doc.currentStreak, 1);
+
+  assert.equal(applyStreakCheckIn(doc, day2), true);
+  assert.equal(doc.currentStreak, 2);
+  assert.equal(doc.bestStreak, 2);
+
+  // Pasaron 3 días sin check-in -> effective streak es 0 pero bestStreak se mantiene
+  const expired = computeEffectiveStreak(doc, day5);
+  assert.equal(expired.currentStreak, 0);
+  assert.equal(expired.bestStreak, 2);
+  assert.equal(expired.checkedInToday, false);
+
+  // Al volver a marcar check-in, arranca en 1
+  assert.equal(applyStreakCheckIn(doc, day5), true);
+  assert.equal(doc.currentStreak, 1);
+  assert.equal(doc.bestStreak, 2);
 });
