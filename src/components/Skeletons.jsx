@@ -133,53 +133,17 @@ export function CenterPassSkeleton() {
 
 export function RightPanelSkeleton() {
   return (
-    <aside className="right-panel" aria-busy="true" aria-label="Cargando streaks y misiones en espera">
-      {/* Cabecera real de Streaks */}
-      <div className="right-section-head">
-        <div>
-          <h3 className="right-section-title">
-            <AppIcon name="local_fire_department" filled size={19} style={{ color: 'var(--orange)' }} />
-            <span>Streaks Activos</span>
-          </h3>
-          <p className="right-section-sub">Rachas automáticas y de check-in diario</p>
-        </div>
-        <button type="button" className="btn btn--orange" style={{ padding: '5px 11px', fontSize: '0.74rem' }} disabled>
-          <AppIcon name="add" size={15} />
-          <span>Nuevo</span>
-        </button>
-      </div>
-
-      {/* Skeleton solo en las tarjetas de Streaks */}
-      <div className="streaks-compact-list" aria-hidden="true">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="streak-card sk-card-static">
-            <div className="streak-card-top">
-              <div className="streak-identity" style={{ flex: 1 }}>
-                <span className="sk sk-box" style={{ width: 30, height: 30, borderRadius: 8 }} />
-                <span className="sk sk-line" style={{ width: '55%', height: 14 }} />
-              </div>
-              <span className="sk sk-pill" style={{ width: 68, height: 20 }} />
-            </div>
-            <span className="sk sk-line" style={{ width: '88%', height: 11 }} />
-            <div className="streak-bottom">
-              <span className="sk sk-line" style={{ width: 92, height: 20 }} />
-              <span className="sk sk-pill" style={{ width: 82, height: 26 }} />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="sidebar-divider" />
-
+    <aside className="right-panel" aria-busy="true" aria-label="Cargando misiones en espera">
       {/* Cabecera real de Misiones en Espera */}
-      <div className="right-section-head">
+      <div className="backlog-header">
         <h3 className="right-section-title">
           <AppIcon name="checklist" size={18} style={{ color: 'var(--blue-soft)' }} />
           <span>Misiones en Espera</span>
         </h3>
-        <div className="backlog-filters">
-          <span className="filter-pill is-active">Pendientes</span>
-          <span className="filter-pill">Hechas</span>
+        <div className="backlog-switcher" aria-hidden="true">
+          <span className="backlog-switcher-thumb" />
+          <span className="backlog-tab is-active">Pendientes</span>
+          <span className="backlog-tab">Hechas</span>
         </div>
       </div>
 

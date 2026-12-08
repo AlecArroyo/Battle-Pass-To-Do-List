@@ -1,5 +1,5 @@
 import React from 'react';
-import { AppIcon } from './AppIcon';
+import { AppIcon, InfoTip } from './AppIcon';
 
 export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
   const visibleCount = 4;
@@ -17,7 +17,6 @@ export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
     )
   );
 
-  // Ancho total de la pista continua (en % del viewport) y progreso naranja hasta currentLevel
   const trackTotalWidthPct = maxLevel * 25;
   const filledLevels = Math.min(maxLevel, Math.max(0, pass.currentLevel));
   const lineFillPct =
@@ -32,32 +31,46 @@ export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
     const isCurrent = lvl === pass.currentLevel;
     const isReached = lvl <= pass.currentLevel;
     const reward = (pass.rewards || []).find((r) => r.level === lvl);
+    const isClaimed = isReached && Boolean(reward?.claimed);
+    const canClaim = isReached && Boolean(reward) && !reward.claimed;
 
     return (
       <div key={lvl} className="prize-slide">
         <div
           className={`prize-node ${isCurrent ? 'is-current' : ''} ${isReached ? 'is-reached' : ''}`}
         >
-          <span className="prize-level-num">{lvl}</span>
-          <div className="prize-tile">
-            <span className="prize-tile-name">
+          <div className="prize-level-head">
+            <div className="prize-level-row">
+              <span className="prize-level-num">{lvl}</span>
+              {isClaimed && (
+                <AppIcon
+                  name="check_circle"
+                  filled
+                  size={16}
+                  className="prize-claimed-check"
+                />
+              )}
+            </div>
+            <span className="prize-above-title" title={reward?.name || `Nivel ${lvl}`}>
               {reward?.name || `Nivel ${lvl}`}
             </span>
+          </div>
 
-            <span className="prize-tile-icon">
+          <div className="prize-tile prize-tile--square">
+            <span className="prize-tile-icon prize-tile-icon--lg">
               {isReached ? (
                 <AppIcon
                   name={reward?.icon}
                   fallback={isCurrent ? 'local_fire_department' : 'redeem'}
-                  filled={isCurrent || Boolean(reward?.claimed)}
-                  size={18}
+                  filled={isCurrent || isClaimed}
+                  size={canClaim ? 24 : 30}
                 />
               ) : (
-                <AppIcon name="lock" size={17} />
+                <AppIcon name="lock" size={24} />
               )}
             </span>
 
-            {isReached && reward && !reward.claimed && (
+            {canClaim && (
               <button
                 type="button"
                 className="btn btn--orange prize-claim-btn"
@@ -65,13 +78,6 @@ export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
               >
                 Reclamar
               </button>
-            )}
-
-            {isReached && reward && reward.claimed && (
-              <span className="pill pill--green" style={{ fontSize: '0.64rem', padding: '2px 7px' }}>
-                <AppIcon name="check" size={12} />
-                <span>Reclamado</span>
-              </span>
             )}
           </div>
         </div>
@@ -82,11 +88,9 @@ export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
   return (
     <section className="prize-card">
       <div className="prize-head">
-        <div>
+        <div className="section-title-inline">
           <h3 className="prize-title">Cartelera de Premios</h3>
-          <p className="prize-subtitle">
-            Mira cuánto te falta para la siguiente recompensa
-          </p>
+          <InfoTip text="Mira cuánto te falta para la siguiente recompensa" />
         </div>
 
         <div className="prize-nav">

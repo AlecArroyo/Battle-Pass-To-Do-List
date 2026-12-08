@@ -1,5 +1,5 @@
 import React from 'react';
-import { AppIcon } from './AppIcon';
+import { AppIcon, InfoTip } from './AppIcon';
 import { StreaksFullSkeleton } from './Skeletons';
 
 function formatShortDate(iso) {
@@ -32,7 +32,7 @@ export function StreaksBoard({
   return (
     <section className={compact ? '' : 'panel-card'}>
       <div className={compact ? 'right-section-head' : 'panel-head'} style={{ marginBottom: 14 }}>
-        <div>
+        <div className="section-title-inline">
           <h3 className={compact ? 'right-section-title' : 'panel-title'} style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
             <AppIcon
               name="local_fire_department"
@@ -42,11 +42,13 @@ export function StreaksBoard({
             />
             <span>{compact ? 'Streaks Activos' : 'Todos tus Streaks'}</span>
           </h3>
-          <p className={compact ? 'right-section-sub' : 'panel-subtitle'}>
-            {compact
-              ? 'Rachas automáticas y de check-in diario'
-              : 'Lleva el conteo de tus rachas diarias, automáticas o por check-in.'}
-          </p>
+          <InfoTip
+            text={
+              compact
+                ? 'Rachas automáticas y de check-in diario'
+                : 'Lleva el conteo de tus rachas diarias, automáticas o por check-in.'
+            }
+          />
         </div>
 
         <button

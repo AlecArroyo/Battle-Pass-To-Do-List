@@ -20,25 +20,36 @@ export function Classifieds({
 
   return (
     <section className="backlog-section">
-      <div className="right-section-head" style={{ marginBottom: 12 }}>
+      <div className="backlog-header">
         <h3 className="right-section-title">
           <AppIcon name="checklist" size={18} style={{ color: 'var(--blue-soft)' }} />
           <span>Misiones en Espera</span>
         </h3>
-        <div className="backlog-filters">
+
+        <div className="backlog-switcher" role="tablist" aria-label="Filtrar misiones">
+          <span
+            className={`backlog-switcher-thumb ${tab === 'done' ? 'is-done' : ''}`}
+            aria-hidden="true"
+          />
           <button
             type="button"
-            className={`filter-pill ${tab === 'pending' ? 'is-active' : ''}`}
+            role="tab"
+            aria-selected={tab === 'pending'}
+            className={`backlog-tab ${tab === 'pending' ? 'is-active' : ''}`}
             onClick={() => setTab('pending')}
           >
-            Pendientes ({pendingUnassigned.length})
+            <span>Pendientes</span>
+            <span className="backlog-tab-count">{pendingUnassigned.length}</span>
           </button>
           <button
             type="button"
-            className={`filter-pill ${tab === 'done' ? 'is-active' : ''}`}
+            role="tab"
+            aria-selected={tab === 'done'}
+            className={`backlog-tab ${tab === 'done' ? 'is-active is-done' : ''}`}
             onClick={() => setTab('done')}
           >
-            Hechas ({completedMissions.length})
+            <span>Hechas</span>
+            <span className="backlog-tab-count backlog-tab-count--green">{completedMissions.length}</span>
           </button>
         </div>
       </div>

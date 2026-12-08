@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { AppIcon } from './AppIcon';
+import { AppIcon, InfoTip } from './AppIcon';
 import { MissionCard } from './MissionCard';
 
 export function EditorialBoard({
@@ -110,11 +110,9 @@ export function EditorialBoard({
   return (
     <section className="panel-card">
       <div className="panel-head">
-        <div>
+        <div className="section-title-inline">
           <h3 className="panel-title">Misiones Prioritarias</h3>
-          <p className="panel-subtitle">
-            Casillas de enfoque del día · Arrastra para ordenar
-          </p>
+          <InfoTip text="Casillas de enfoque del día · Arrastra para ordenar" />
         </div>
         <button type="button" className="btn btn--primary" onClick={onNewMission}>
           <AppIcon name="add" size={16} />

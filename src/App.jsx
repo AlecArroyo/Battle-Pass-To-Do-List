@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { storage } from './services/storage';
 
 import { AppIcon } from './components/AppIcon';
-import { PassRail } from './components/PassRail';
+import { BrandCorner, SectionSwitcher } from './components/PassRail';
 import { HeadlineBlock } from './components/HeadlineBlock';
 import { PrizeBoard } from './components/PrizeBoard';
 import { EditorialBoard } from './components/EditorialBoard';
@@ -283,31 +283,19 @@ export default function App() {
     <>
       <div className="space-backdrop" aria-hidden="true" />
 
-      <div className={`app-shell ${activeView === 'streaks' ? 'is-streaks-view' : ''}`}>
-        <PassRail
-          passes={passes}
-          activePassId={activePassId}
-          activeView={activeView}
-          streaks={streaks}
-          isLoading={isLoading}
-          onChangeView={setActiveView}
-          onSelectPass={(id) => {
-            setStarAnim(null);
-            setActivePassId(id);
-            const p = passes.find((x) => x.id === id);
-            if (p) {
-              const maxStart = Math.max(1, (p.maxLevel || 20) - 3);
-              setCarouselPage(Math.min(Math.max(1, p.currentLevel || 1), maxStart));
-            }
-          }}
-          onNewPass={() => {
-            setEditingPass(null);
-            setPassModalOpen(true);
-          }}
-        />
+      <div className="app-shell">
+        <aside className="left-gutter">
+          <BrandCorner />
+        </aside>
 
-        {activeView === 'streaks' ? (
-          <main className="center-column">
+        <main className="center-column">
+          <SectionSwitcher
+            activeView={activeView}
+            streaks={streaks}
+            onChangeView={setActiveView}
+          />
+
+          {activeView === 'streaks' ? (
             <StreaksBoard
               streaks={streaks}
               isLoading={isLoading}
@@ -323,111 +311,96 @@ export default function App() {
               onCheckInStreak={handleCheckInStreak}
               onResetStreak={handleResetStreak}
             />
-          </main>
-        ) : isLoading ? (
-          <>
+          ) : isLoading ? (
             <CenterPassSkeleton />
-            <RightPanelSkeleton />
-          </>
-        ) : (
-          <>
-            <main className="center-column">
-              {!activePass ? (
-                <div className="state-box">
-                  <AppIcon name="stars" filled size={40} style={{ color: 'var(--blue-soft)' }} />
-                  <h2>Sin pase activo</h2>
-                  <p>Crea o selecciona un pase de batalla para comenzar tu progreso.</p>
-                  <button
-                    type="button"
-                    className="btn btn--primary"
-                    onClick={() => setPassModalOpen(true)}
-                  >
-                    <AppIcon name="add" size={16} />
-                    <span>Crear primer pase</span>
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <HeadlineBlock
-                    pass={activePass}
-                    starAnim={starAnim}
-                    onStarAnimComplete={handleStarAnimComplete}
-                    onEdit={() => {
-                      setEditingPass(activePass);
-                      setPassModalOpen(true);
-                    }}
-                    onDelete={() => {
-                      const passToDelete = activePass;
-                      setConfirmState({
-                        icon: 'delete_forever',
-                        tone: 'danger',
-                        title: '¿Eliminar pase de batalla?',
-                        description: `Se eliminará «${passToDelete.name}» junto con todas sus misiones y recompensas.`,
-                        confirmLabel: 'Eliminar pase',
-                        onConfirm: async () => {
-                          await storage.deleteBattlePass(passToDelete.id);
-                          const remaining = passes.filter((p) => p.id !== passToDelete.id);
-                          setPasses(remaining);
-                          setActivePassId(remaining[0]?.id || null);
-                          setConfirmState(null);
-                        },
-                      });
-                    }}
-                  />
-
-                  <PrizeBoard
-                    pass={activePass}
-                    page={carouselPage}
-                    setPage={setCarouselPage}
-                    onClaimReward={handleClaimReward}
-                  />
-
-                  <EditorialBoard
-                    pass={activePass}
-                    missions={activePass.missions || []}
-                    onNewMission={() => setMissionModalOpen(true)}
-                    onComplete={handleCompleteMission}
-                    onIncrement={handleIncrementMission}
-                    onDelete={handleDeleteMission}
-                    onDropToSlot={handleMoveMissionToSlot}
-                  />
-                </>
-              )}
-            </main>
-
-            <aside className="right-panel">
-              <StreaksBoard
-                streaks={streaks}
-                isLoading={isLoading}
-                compact
-                onNewStreak={() => {
-                  setEditingStreak(null);
-                  setStreakModalOpen(true);
+          ) : !activePass ? (
+            <div className="state-box">
+              <AppIcon name="stars" filled size={40} style={{ color: 'var(--blue-soft)' }} />
+              <h2>Sin pase activo</h2>
+              <p>Crea o selecciona un pase de batalla para comenzar tu progreso.</p>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => setPassModalOpen(true)}
+              >
+                <AppIcon name="add" size={16} />
+                <span>Crear primer pase</span>
+              </button>
+            </div>
+          ) : (
+            <>
+              <HeadlineBlock
+                pass={activePass}
+                passes={passes}
+                onSelectPass={(id) => {
+                  setStarAnim(null);
+                  setActivePassId(id);
+                  const p = passes.find((x) => x.id === id);
+                  if (p) {
+                    const maxStart = Math.max(1, (p.maxLevel || 20) - 3);
+                    setCarouselPage(Math.min(Math.max(1, p.currentLevel || 1), maxStart));
+                  }
                 }}
-                onEditStreak={(streak) => {
-                  setEditingStreak(streak);
-                  setStreakModalOpen(true);
+                onNewPass={() => {
+                  setEditingPass(null);
+                  setPassModalOpen(true);
                 }}
-                onDeleteStreak={handleDeleteStreak}
-                onCheckInStreak={handleCheckInStreak}
-                onResetStreak={handleResetStreak}
-                onOpenFullView={() => setActiveView('streaks')}
+                starAnim={starAnim}
+                onStarAnimComplete={handleStarAnimComplete}
+                onEdit={() => {
+                  setEditingPass(activePass);
+                  setPassModalOpen(true);
+                }}
+                onDelete={() => {
+                  const passToDelete = activePass;
+                  setConfirmState({
+                    icon: 'delete_forever',
+                    tone: 'danger',
+                    title: '¿Eliminar pase de batalla?',
+                    description: `Se eliminará «${passToDelete.name}» junto con todas sus misiones y recompensas.`,
+                    confirmLabel: 'Eliminar pase',
+                    onConfirm: async () => {
+                      await storage.deleteBattlePass(passToDelete.id);
+                      const remaining = passes.filter((p) => p.id !== passToDelete.id);
+                      setPasses(remaining);
+                      setActivePassId(remaining[0]?.id || null);
+                      setConfirmState(null);
+                    },
+                  });
+                }}
               />
 
-              {activePass && (
-                <>
-                  <div className="sidebar-divider" />
-                  <Classifieds
-                    missions={activePass.missions || []}
-                    onComplete={handleCompleteMission}
-                    onIncrement={handleIncrementMission}
-                    onDelete={handleDeleteMission}
-                    onDropToUnassigned={(id) => handleMoveMissionToSlot(id, 0)}
-                  />
-                </>
-              )}
-            </aside>
-          </>
+              <PrizeBoard
+                pass={activePass}
+                page={carouselPage}
+                setPage={setCarouselPage}
+                onClaimReward={handleClaimReward}
+              />
+
+              <EditorialBoard
+                pass={activePass}
+                missions={activePass.missions || []}
+                onNewMission={() => setMissionModalOpen(true)}
+                onComplete={handleCompleteMission}
+                onIncrement={handleIncrementMission}
+                onDelete={handleDeleteMission}
+                onDropToSlot={handleMoveMissionToSlot}
+              />
+            </>
+          )}
+        </main>
+
+        {activeView === 'passes' && isLoading && <RightPanelSkeleton />}
+        {activeView === 'passes' && !isLoading && activePass && (
+          <aside className="right-panel">
+            <Classifieds
+              missions={activePass.missions || []}
+              onComplete={handleCompleteMission}
+              onIncrement={handleIncrementMission}
+              onDelete={handleDeleteMission}
+              onDropToUnassigned={(id) => handleMoveMissionToSlot(id, 0)}
+            />
+          </aside>
         )}
       </div>
 

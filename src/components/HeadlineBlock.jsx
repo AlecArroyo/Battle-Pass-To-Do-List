@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppIcon } from './AppIcon';
+import { AppIcon, InfoTip } from './AppIcon';
 
 function playTickNote(stepIndex) {
   try {
@@ -26,6 +26,9 @@ function playTickNote(stepIndex) {
 
 export function HeadlineBlock({
   pass,
+  passes = [],
+  onSelectPass,
+  onNewPass,
   starAnim,
   onStarAnimComplete,
   onEdit,
@@ -34,8 +37,29 @@ export function HeadlineBlock({
   const [animDisplay, setAnimDisplay] = useState(null);
   const [justLitIdx, setJustLitIdx] = useState(-1);
   const [counterBumpKey, setCounterBumpKey] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
   const onCompleteRef = useRef(onStarAnimComplete);
   onCompleteRef.current = onStarAnimComplete;
+
+  // Cerrar menú de pases al hacer clic fuera o presionar Esc
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!starAnim || starAnim.passId !== pass.id) {
@@ -44,7 +68,6 @@ export function HeadlineBlock({
       return;
     }
 
-    // Mientras el popup está abierto, mantenemos la barra en el valor previo
     if (starAnim.phase === 'hold') {
       setAnimDisplay({
         level: starAnim.fromLevel,
@@ -54,13 +77,11 @@ export function HeadlineBlock({
       return;
     }
 
-    // Fase 'animate': construir los pasos 1 por 1
     const perLevel = Math.max(1, starAnim.starsPerLevel || pass.starsPerLevel || 10);
     const steps = [];
     let curLvl = starAnim.fromLevel;
     let curStars = starAnim.fromStars;
 
-    // Evitar bucles largos si se ganaron muchas estrellas de golpe
     let safety = 0;
     while (
       (curLvl < starAnim.toLevel || curStars < starAnim.toStars) &&
@@ -122,7 +143,7 @@ export function HeadlineBlock({
 
   const dots = Array.from({ length: totalDots }, (_, i) => {
     const isFilled = i < filledCount;
-    const isCurrent = filledCount > 0 && i === filledCount - 1;
+    const isCurrent = filledCount < totalDots && i === filledCount;
     const isJustLit = justLitIdx === i;
     return (
       <span
@@ -141,13 +162,92 @@ export function HeadlineBlock({
             <span className="level-pill">
               Nivel {shownLevel}
             </span>
+            <InfoTip text={pass.description || 'Sin descripción asignada.'} />
           </div>
-          <p className="pass-desc">
-            {pass.description || 'Sin descripción asignada.'}
-          </p>
         </div>
 
         <div className="pass-header-actions">
+          <div className="pass-menu-wrap" ref={menuRef}>
+            <button
+              type="button"
+              className={`btn btn--circle ${menuOpen ? 'is-menu-open' : ''}`}
+              onClick={() => setMenuOpen((o) => !o)}
+              title="Cambiar o crear pase"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+            >
+              <AppIcon name="more_vert" size={20} />
+            </button>
+
+            {menuOpen && (
+              <div className="pass-menu-popover" role="menu">
+                <div className="pass-menu-head">
+                  <span className="sidebar-kicker">Tus pases</span>
+                  <button
+                    type="button"
+                    className="btn btn--primary"
+                    style={{ padding: '4px 10px', fontSize: '0.72rem' }}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onNewPass?.();
+                    }}
+                  >
+                    <AppIcon name="add" size={14} />
+                    <span>Nuevo</span>
+                  </button>
+                </div>
+
+                <div className="pass-menu-list">
+                  {passes.map((p) => {
+                    const isActive = p.id === pass.id;
+                    const pct = Math.min(
+                      100,
+                      ((p.currentStars || 0) / (p.starsPerLevel || 10)) * 100
+                    );
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="menuitem"
+                        className={`pass-item ${isActive ? 'is-active' : ''}`}
+                        style={{ '--pass-accent': p.color || '#1e90ff' }}
+                        onClick={() => {
+                          onSelectPass?.(p.id);
+                          setMenuOpen(false);
+                        }}
+                      >
+                        <div className="pass-item-top">
+                          <span className="pass-item-icon">
+                            <AppIcon name={p.icon} fallback="star" filled={isActive} size={18} />
+                          </span>
+                          <div className="pass-item-info">
+                            <span className="pass-item-name">{p.name}</span>
+                            <span className="pass-item-meta">
+                              <span>Nivel {p.currentLevel}</span>
+                              <span>·</span>
+                              <span>{p.currentStars}/{p.starsPerLevel}</span>
+                              <AppIcon name="star" filled size={12} />
+                            </span>
+                          </div>
+                          {isActive && (
+                            <AppIcon
+                              name="check"
+                              size={16}
+                              style={{ color: 'var(--blue-soft)', flexShrink: 0 }}
+                            />
+                          )}
+                        </div>
+                        <div className="pass-item-bar">
+                          <div className="pass-item-bar-fill" style={{ width: `${pct}%` }} />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
           <button
             type="button"
             className="btn btn--circle"
@@ -179,9 +279,9 @@ export function HeadlineBlock({
           <div
             key={`orb-${counterBumpKey}`}
             className={`stars-badge-orb ${counterBumpKey > 0 && animDisplay ? 'is-bumping' : ''}`}
-            title="Estrellas del nivel actual"
+            title="Lunas del nivel actual"
           >
-            <AppIcon name="star" filled size={20} />
+            <AppIcon name="star" filled size={22} />
           </div>
         </div>
       </section>
