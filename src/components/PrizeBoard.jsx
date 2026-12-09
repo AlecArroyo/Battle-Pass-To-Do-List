@@ -1,8 +1,22 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppIcon, InfoTip } from './AppIcon';
 
 export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
-  const visibleCount = 4;
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth <= 640 : false
+  );
+  const touchStartX = useRef(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)');
+    const onChange = (e) => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const visibleCount = isMobile ? 2 : 4;
+  const slideWidthPct = 100 / visibleCount;
   const maxLevel = Math.max(1, pass.maxLevel || 20);
   const maxStartLevel = Math.max(1, maxLevel - visibleCount + 1);
   const startLevel = Math.min(Math.max(1, page), maxStartLevel);
@@ -17,7 +31,7 @@ export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
     )
   );
 
-  const trackTotalWidthPct = maxLevel * 25;
+  const trackTotalWidthPct = maxLevel * slideWidthPct;
   const filledLevels = Math.min(maxLevel, Math.max(0, pass.currentLevel));
   const lineFillPct =
     filledLevels === 0
@@ -25,6 +39,23 @@ export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
       : filledLevels >= maxLevel
         ? 100
         : ((filledLevels - 0.5) / maxLevel) * 100;
+
+  const handleTouchStart = (e) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e) => {
+    if (touchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const delta = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(delta) < 36) return;
+    if (delta < 0) {
+      setPage((p) => Math.min(maxStartLevel, Math.max(1, p) + 1));
+    } else {
+      setPage((p) => Math.max(1, Math.min(maxStartLevel, p) - 1));
+    }
+  };
 
   const slides = Array.from({ length: maxLevel }, (_, i) => {
     const lvl = i + 1;
@@ -35,7 +66,11 @@ export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
     const canClaim = isReached && Boolean(reward) && !reward.claimed;
 
     return (
-      <div key={lvl} className="prize-slide">
+      <div
+        key={lvl}
+        className="prize-slide"
+        style={{ flex: `0 0 ${slideWidthPct}%`, minWidth: `${slideWidthPct}%` }}
+      >
         <div
           className={`prize-node ${isCurrent ? 'is-current' : ''} ${isReached ? 'is-reached' : ''}`}
         >
@@ -101,7 +136,7 @@ export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
             type="button"
             className="btn btn--circle btn--circle-sm"
             disabled={startLevel <= 1}
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            onClick={() => setPage((p) => Math.max(1, Math.min(maxStartLevel, p) - 1))}
             title="Nivel anterior"
           >
             <AppIcon name="chevron_left" size={18} />
@@ -110,7 +145,7 @@ export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
             type="button"
             className="btn btn--circle btn--circle-sm"
             disabled={startLevel >= maxStartLevel}
-            onClick={() => setPage((p) => Math.min(maxStartLevel, p + 1))}
+            onClick={() => setPage((p) => Math.min(maxStartLevel, Math.max(1, p) + 1))}
             title="Siguiente nivel"
           >
             <AppIcon name="chevron_right" size={18} />
@@ -118,10 +153,14 @@ export function PrizeBoard({ pass, page, setPage, onClaimReward }) {
         </div>
       </div>
 
-      <div className="prize-carousel-viewport">
+      <div
+        className="prize-carousel-viewport"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
         <div
           className="prize-carousel-track"
-          style={{ transform: `translateX(-${(startLevel - 1) * 25}%)` }}
+          style={{ transform: `translateX(-${(startLevel - 1) * slideWidthPct}%)` }}
         >
           <div
             className="prize-track-line"

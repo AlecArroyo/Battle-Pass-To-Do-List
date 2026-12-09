@@ -399,6 +399,7 @@ export default function App() {
               onIncrement={handleIncrementMission}
               onDelete={handleDeleteMission}
               onDropToUnassigned={(id) => handleMoveMissionToSlot(id, 0)}
+              onMoveToSlot={handleMoveMissionToSlot}
             />
           </aside>
         )}
@@ -464,6 +465,26 @@ export default function App() {
           {...confirmState}
           onCancel={() => setConfirmState(null)}
         />
+      )}
+
+      {/* Botón flotante rápido solo en móvil */}
+      {(activeView === 'streaks' || activePass) && (
+        <button
+          type="button"
+          className={`mobile-fab ${activeView === 'streaks' ? 'mobile-fab--orange' : ''}`}
+          onClick={() => {
+            if (activeView === 'streaks') {
+              setEditingStreak(null);
+              setStreakModalOpen(true);
+            } else {
+              setMissionModalOpen(true);
+            }
+          }}
+          aria-label={activeView === 'streaks' ? 'Nuevo streak' : 'Nueva misión'}
+          title={activeView === 'streaks' ? 'Nuevo streak' : 'Nueva misión'}
+        >
+          <AppIcon name="add" size={26} />
+        </button>
       )}
 
       <ToastLayer toasts={toasts} />

@@ -7,9 +7,11 @@ export function Classifieds({
   onIncrement,
   onDelete,
   onDropToUnassigned,
+  onMoveToSlot,
 }) {
   const [tab, setTab] = useState('pending');
   const [isDragOver, setIsDragOver] = useState(false);
+  const [openPickerId, setOpenPickerId] = useState(null);
 
   const pendingUnassigned = missions
     .filter((m) => !m.completed && (!m.orden || Number(m.orden) <= 0 || Number(m.orden) > 6))
@@ -82,66 +84,96 @@ export function Classifieds({
             const isDraggable = !m.completed;
             const rowAccent = m.color && m.color !== '#f6efdd' ? m.color : null;
             return (
-              <article
-                key={m.id}
-                className={`backlog-row ${m.completed ? 'is-complete' : ''} ${rowAccent && !m.completed ? 'has-accent' : ''}`}
-                style={rowAccent && !m.completed ? { '--card-accent': rowAccent } : undefined}
-                draggable={isDraggable}
-                onDragStart={
-                  isDraggable
-                    ? (e) => e.dataTransfer.setData('text/plain', m.id)
-                    : undefined
-                }
-              >
-                {isDraggable ? (
-                  <span className="mission-grip" title="Arrastra a una casilla de prioridad">
-                    <AppIcon name="drag_indicator" size={16} />
+              <div key={m.id} className="backlog-item-wrap">
+                <article
+                  className={`backlog-row ${m.completed ? 'is-complete' : ''} ${rowAccent && !m.completed ? 'has-accent' : ''}`}
+                  style={rowAccent && !m.completed ? { '--card-accent': rowAccent } : undefined}
+                  draggable={isDraggable}
+                  onDragStart={
+                    isDraggable
+                      ? (e) => e.dataTransfer.setData('text/plain', m.id)
+                      : undefined
+                  }
+                >
+                  {isDraggable ? (
+                    <span className="mission-grip" title="Arrastra a una casilla de prioridad">
+                      <AppIcon name="drag_indicator" size={16} />
+                    </span>
+                  ) : (
+                    <AppIcon
+                      name="check_circle"
+                      filled
+                      size={16}
+                      style={{ color: 'var(--green)' }}
+                    />
+                  )}
+
+                  <div className="backlog-info">
+                    <p className="backlog-title">{m.title}</p>
+                    <p className="backlog-sub">
+                      {isCounter
+                        ? `${m.currentValue} / ${m.targetValue} ${m.unit || ''}`
+                        : m.description || (m.completed ? 'Completada' : 'Sin asignar')}
+                    </p>
+                  </div>
+
+                  <span className={`moon-badge-3d moon-badge-3d--sm ${m.completed ? 'is-complete' : ''}`}>
+                    <span>{m.starsValue}</span>
+                    <AppIcon name="star" filled size={15} />
                   </span>
-                ) : (
-                  <AppIcon
-                    name="check_circle"
-                    filled
-                    size={16}
-                    style={{ color: 'var(--green)' }}
-                  />
-                )}
 
-                <div className="backlog-info">
-                  <p className="backlog-title">{m.title}</p>
-                  <p className="backlog-sub">
-                    {isCounter
-                      ? `${m.currentValue} / ${m.targetValue} ${m.unit || ''}`
-                      : m.description || (m.completed ? 'Completada' : 'Sin asignar')}
-                  </p>
-                </div>
+                  {!m.completed && onMoveToSlot && (
+                    <button
+                      type="button"
+                      className="mission-delete-btn mobile-only-btn"
+                      title="Asignar a casilla"
+                      onClick={() => setOpenPickerId((cur) => (cur === m.id ? null : m.id))}
+                    >
+                      <AppIcon name="swap_vert" size={18} />
+                    </button>
+                  )}
 
-                <span className={`moon-badge-3d moon-badge-3d--sm ${m.completed ? 'is-complete' : ''}`}>
-                  <span>{m.starsValue}</span>
-                  <AppIcon name="star" filled size={15} />
-                </span>
+                  {!m.completed && (
+                    <button
+                      type="button"
+                      className="btn btn--circle btn--circle-sm"
+                      title={isCounter ? 'Sumar +1' : 'Completar misión'}
+                      onClick={() =>
+                        isCounter ? onIncrement(m.id) : onComplete(m.id)
+                      }
+                    >
+                      <AppIcon name={isCounter ? 'add' : 'check'} size={16} />
+                    </button>
+                  )}
 
-                {!m.completed && (
                   <button
                     type="button"
-                    className="btn btn--circle btn--circle-sm"
-                    title={isCounter ? 'Sumar +1' : 'Completar misión'}
-                    onClick={() =>
-                      isCounter ? onIncrement(m.id) : onComplete(m.id)
-                    }
+                    className="mission-delete-btn"
+                    title="Eliminar misión"
+                    onClick={() => onDelete(m.id)}
                   >
-                    <AppIcon name={isCounter ? 'add' : 'check'} size={16} />
+                    <AppIcon name="close" size={15} />
                   </button>
-                )}
+                </article>
 
-                <button
-                  type="button"
-                  className="mission-delete-btn"
-                  title="Eliminar misión"
-                  onClick={() => onDelete(m.id)}
-                >
-                  <AppIcon name="close" size={15} />
-                </button>
-              </article>
+                {openPickerId === m.id && !m.completed && onMoveToSlot && (
+                  <div className="mobile-slot-picker">
+                    {[1, 2, 3, 4, 5, 6].map((slot) => (
+                      <button
+                        key={slot}
+                        type="button"
+                        className="mobile-slot-chip"
+                        onClick={() => {
+                          setOpenPickerId(null);
+                          onMoveToSlot(m.id, slot);
+                        }}
+                      >
+                        Casilla #{slot}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             );
           })
         )}

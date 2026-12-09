@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useCountdown } from '../hooks/useCountdown';
 import { AppIcon } from './AppIcon';
 
@@ -9,7 +9,9 @@ export function MissionCard({
   onIncrement,
   onDelete,
   onDragStart,
+  onMoveToSlot,
 }) {
+  const [slotPickerOpen, setSlotPickerOpen] = useState(false);
   const timerData = useCountdown(mission.startDate, mission.endDate);
   const isCounter = mission.metricType === 'counter';
   const isDraggable = !mission.completed;
@@ -42,6 +44,16 @@ export function MissionCard({
             <span>{mission.starsValue}</span>
             <AppIcon name="star" filled size={18} />
           </span>
+          {!mission.completed && onMoveToSlot && (
+            <button
+              type="button"
+              className="mission-delete-btn mobile-only-btn"
+              title="Mover de casilla"
+              onClick={() => setSlotPickerOpen((v) => !v)}
+            >
+              <AppIcon name="swap_vert" size={18} />
+            </button>
+          )}
           <button
             type="button"
             className="mission-delete-btn"
@@ -52,6 +64,24 @@ export function MissionCard({
           </button>
         </div>
       </div>
+
+      {slotPickerOpen && !mission.completed && onMoveToSlot && (
+        <div className="mobile-slot-picker">
+          {[0, 1, 2, 3, 4, 5, 6].map((slot) => (
+            <button
+              key={slot}
+              type="button"
+              className={`mobile-slot-chip ${Number(mission.orden || 0) === slot ? 'is-active' : ''}`}
+              onClick={() => {
+                setSlotPickerOpen(false);
+                onMoveToSlot(mission.id, slot);
+              }}
+            >
+              {slot === 0 ? 'Espera' : `#${slot}`}
+            </button>
+          ))}
+        </div>
+      )}
 
       <h4 className="mission-title">{mission.title}</h4>
       {mission.description && <p className="mission-desc">{mission.description}</p>}

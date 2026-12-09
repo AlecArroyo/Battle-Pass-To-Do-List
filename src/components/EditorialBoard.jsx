@@ -148,6 +148,7 @@ export function EditorialBoard({
                     onComplete={onComplete}
                     onIncrement={onIncrement}
                     onDelete={onDelete}
+                    onMoveToSlot={onDropToSlot}
                     onDragStart={(e, id) => e.dataTransfer.setData('text/plain', id)}
                   />
                 </div>

@@ -3230,3 +3230,288 @@ button, input, textarea, select {
   opacity: 1;
   transform: translateY(-50%) translateX(0);
 }
+
+
+/* =====================================================================
+   MEJORAS RESPONSIVE MÓVIL (NO AFECTAN ESCRITORIO)
+   ===================================================================== */
+.mobile-only-btn {
+  display: none;
+}
+
+.mobile-fab {
+  display: none;
+}
+
+.backlog-item-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mobile-slot-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(1, 4, 9, 0.72);
+  border: 1px solid var(--border);
+}
+
+.mobile-slot-chip {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-2);
+  color: var(--text-sec);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mobile-slot-chip.is-active {
+  background: var(--blue-bg);
+  border-color: transparent;
+  color: var(--blue-soft);
+}
+
+@media (max-width: 900px) {
+  .mobile-only-btn {
+    display: inline-flex;
+  }
+
+  .mission-grip {
+    display: none;
+  }
+
+  .app-shell {
+    padding: 14px 14px 92px;
+    gap: 16px;
+  }
+
+  .mobile-fab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: fixed;
+    right: 18px;
+    bottom: 20px;
+    z-index: 45;
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    border: none;
+    background: #8fbffa;
+    color: #13254f;
+    box-shadow:
+      0 10px 28px rgba(0, 0, 0, 0.6),
+      0 0 22px rgba(143, 191, 250, 0.35);
+    cursor: pointer;
+    transition: transform 0.16s ease;
+  }
+
+  .mobile-fab:active {
+    transform: scale(0.94);
+  }
+
+  .mobile-fab--orange {
+    background: var(--orange);
+    color: #ffffff;
+    box-shadow:
+      0 10px 28px rgba(0, 0, 0, 0.6),
+      0 0 22px rgba(255, 125, 44, 0.4);
+  }
+
+  .toast-layer {
+    left: 14px;
+    right: 14px;
+    bottom: 84px;
+    align-items: center;
+  }
+
+  .toast-item {
+    width: 100%;
+    max-width: 420px;
+  }
+}
+
+@media (max-width: 640px) {
+  .brand-corner {
+    gap: 9px;
+  }
+
+  .brand-corner-logo {
+    width: 32px;
+    height: 32px;
+  }
+
+  .brand-title {
+    font-size: 1.02rem;
+  }
+
+  .nav-switcher--floating {
+    width: 100%;
+    max-width: 320px;
+    min-width: 0;
+  }
+
+  /* Header del pase compacto y ordenado */
+  .pass-header {
+    align-items: center;
+    padding: 4px 2px 0;
+    gap: 10px;
+  }
+
+  .pass-title {
+    font-size: 1.45rem;
+  }
+
+  .pass-header-actions {
+    gap: 6px;
+  }
+
+  .pass-header-actions .btn--circle {
+    width: 36px;
+    height: 36px;
+  }
+
+  .pass-menu-popover {
+    width: min(290px, calc(100vw - 28px));
+  }
+
+  /* Barra de estrellas alineada y balanceada */
+  .stars-card {
+    padding: 14px 14px;
+    gap: 12px;
+  }
+
+  .stars-dots {
+    padding: 0 2px;
+    gap: 4px;
+  }
+
+  .star-dot {
+    width: 10px;
+    height: 10px;
+  }
+
+  .stars-right {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  .stars-badge-orb {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Cartelera de Premios: título en 1 línea + 2 cubos amplios con swipe */
+  .prize-card {
+    padding: 16px 14px 16px;
+  }
+
+  .prize-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .prize-title {
+    font-size: 1.08rem;
+    white-space: nowrap;
+  }
+
+  .prize-nav {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .prize-carousel-viewport {
+    margin: 0 -6px;
+    padding: 4px 0 12px;
+    touch-action: pan-y;
+  }
+
+  .prize-slide {
+    padding: 0 6px;
+  }
+
+  .prize-track-line {
+    display: block;
+    top: 108px;
+  }
+
+  .prize-tile--square {
+    width: 104px;
+    height: 104px;
+    min-height: 104px;
+  }
+
+  .prize-above-title {
+    font-size: 0.76rem;
+    max-width: 136px;
+  }
+
+  /* Misiones Prioritarias: casillas vacías compactas para no scrollear en vacío */
+  .panel-card,
+  .right-panel {
+    padding: 16px 14px;
+  }
+
+  .panel-head {
+    margin-bottom: 14px;
+  }
+
+  .priority-slot:not(.has-mission) {
+    min-height: 54px;
+  }
+
+  .priority-slot:not(.has-mission) .slot-empty-placeholder {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  /* Tooltip abierto hacia abajo en móvil para no salirse de pantalla */
+  .info-tip-bubble {
+    left: 50%;
+    top: calc(100% + 8px);
+    transform: translateX(-50%) translateY(-4px);
+    max-width: min(240px, calc(100vw - 48px));
+    text-align: center;
+  }
+
+  .info-tip:hover .info-tip-bubble,
+  .info-tip:focus-visible .info-tip-bubble {
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Modales tipo bottom-sheet en móvil */
+  .sheet-overlay {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .sheet {
+    max-width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding: 20px 16px 24px;
+    max-height: 88vh;
+  }
+
+  .confirm-sheet {
+    max-width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding: 24px 18px 26px;
+  }
+
+  .levelup-overlay {
+    align-items: center;
+    padding: 16px;
+  }
+}
